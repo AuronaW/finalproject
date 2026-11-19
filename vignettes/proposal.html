@@ -215,12 +215,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="data-source-and-study-population" class="level3">
 <h3 class="anchored" data-anchor-id="data-source-and-study-population">Data Source and Study Population:</h3>
-<p>This analysis will use the NHANES dataset from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey.</p>
+<p>This analysis will use the NHANES dataset from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey. A total of 10000 observations and 77 variables.</p>
 <p>The unit of analysis is an individual (self-reported) survey participant. The study population will be restricted to adults aged 19 years and older in U.S..</p>
 </section>
 <section id="outcome-variable" class="level3">
 <h3 class="anchored" data-anchor-id="outcome-variable">Outcome Variable:</h3>
 <p>Primary outcome variable: ‘Diabetes’. This is a binary categorical variable with values “yes - individual reported having diabetes” or “no - individual reported not having diabetes”.</p>
+<p><strong>Logistic regression</strong> will be applied here.</p>
 <p>Only 1% data are missing in this outcome variable, will be excluded.</p>
 </section>
 <section id="exposure-variables" class="level3">
@@ -238,6 +239,52 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li>These variables are selected before modeling because demographic and socioeconomic characteristics may be related to both metabolic and lifestyle factors and diabetes prevalence, thus being “accounted for” in the model.</li>
 </ul>
+</section>
+</section>
+<section id="vignette-2-cdc-homicide-mortality-data" class="level2">
+<h2 class="anchored" data-anchor-id="vignette-2-cdc-homicide-mortality-data">Vignette 2: CDC Homicide Mortality Data</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(cdcmurd, <span class="at">package=</span><span class="st">"finalproject"</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(cdcmurd)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 612   5</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># str(cdcmurd)</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(cdcmurd)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  YEAR Location Death.Rate Deaths                              URL
+1 2024       AL       13.3    645 /nchs/state-stats/states/al.html
+2 2024       AK        7.7     56 /nchs/state-stats/states/ak.html
+3 2024       AZ        6.4    467 /nchs/state-stats/states/az.html
+4 2024       AR        8.5    247 /nchs/state-stats/states/ar.html
+5 2024       CA        4.5   1768 /nchs/state-stats/states/ca.html
+6 2024       CO        5.1    305 /nchs/state-stats/states/co.html</code></pre>
+</div>
+</div>
+<section id="research-question-1" class="level3">
+<h3 class="anchored" data-anchor-id="research-question-1">Research Question:</h3>
+<p>How have homicide <strong>mortality rates</strong> and their <strong>spatiotemporal patterns</strong> varied across U.S. states over time?</p>
+</section>
+<section id="data-source-and-study-population-1" class="level3">
+<h3 class="anchored" data-anchor-id="data-source-and-study-population-1">Data Source and Study Population:</h3>
+<p>This analysis will use the CDC homicide mortality dataset, ‘cdcmurd’, from the R package provided in ‘finalproject’, which contains state level homicide mortality data discussed in lectures and pset3. A total of 612 observations and 5 variables.</p>
+<p>The unit of analysis will be a state-year observation, in murder rates (in order to account for the difference in population base). The study population will cover all U.S. states and years available.</p>
+</section>
+<section id="outcome-variable-1" class="level3">
+<h3 class="anchored" data-anchor-id="outcome-variable-1">Outcome Variable:</h3>
+<p>Primary outcome variable: <strong>mortality rate</strong>, continuous variable representing homicide deaths relative to the population of a state.</p>
+<p>This analysis will focus on <strong>descriptive statistics and spatiotemporal visualization</strong> (interactive plot).</p>
+<p>Missing data will be excluded before analyzing.</p>
+</section>
+<section id="exposure-variables-1" class="level3">
+<h3 class="anchored" data-anchor-id="exposure-variables-1">Exposure Variables:</h3>
+<p><strong>State</strong> - categorical variable identifying the U.S. state where homicide mortality was recorded.</p>
+<p><strong>Year</strong> - continuous calendar year, used to examine temporal trends and changes in mortality rates.</p>
+<p><strong>Geographic Region</strong> - states in U.S., categorical variables, used to compare regional differences in mortality rates.</p>
+</section>
+<section id="potential-confounders-1" class="level3">
+<h3 class="anchored" data-anchor-id="potential-confounders-1">Potential Confounders:</h3>
+<p>None in this analysis problem.</p>
 </section>
 </section>
 

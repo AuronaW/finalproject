@@ -22,13 +22,15 @@ Which **metabolic** (like BMI and blood pressure)and **lifestyle** factors (like
 
 ### Data Source and Study Population:
 
-This analysis will use the NHANES dataset from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey.
+This analysis will use the NHANES dataset from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey. A total of 10000 observations and 77 variables.
 
 The unit of analysis is an individual (self-reported) survey participant. The study population will be restricted to adults aged 19 years and older in U.S..
 
 ### Outcome Variable:
 
 Primary outcome variable: 'Diabetes'. This is a binary categorical variable with values "yes - individual reported having diabetes" or "no - individual reported not having diabetes".
+
+**Logistic regression** will be applied here.
 
 Only 1% data are missing in this outcome variable, will be excluded.
 
@@ -53,3 +55,40 @@ Only 1% data are missing in this outcome variable, will be excluded.
 - These variables are selected before modeling because demographic and socioeconomic characteristics may be related to both metabolic and lifestyle factors and diabetes prevalence, thus being "accounted for" in the model.
 
 ## Vignette 2: CDC Homicide Mortality Data
+
+```{r}
+data(cdcmurd, package="finalproject")
+dim(cdcmurd)
+# str(cdcmurd)
+head(cdcmurd)
+```
+
+### Research Question:
+
+How have homicide **mortality rates** and their **spatiotemporal patterns** varied across U.S. states over time?
+
+### Data Source and Study Population:
+
+This analysis will use the CDC homicide mortality dataset, 'cdcmurd', from the R package provided in 'finalproject', which contains state level homicide mortality data discussed in lectures and pset3. A total of 612 observations and 5 variables.
+
+The unit of analysis will be a state-year observation, in murder rates (in order to account for the difference in population base). The study population will cover all U.S. states and years available.
+
+### Outcome Variable:
+
+Primary outcome variable: **mortality rate**, continuous variable representing homicide deaths relative to the population of a state.
+
+This analysis will focus on **descriptive statistics and spatiotemporal visualization** (interactive plot).
+
+Missing data will be excluded before analyzing.
+
+### Exposure Variables: 
+
+**State** - categorical variable identifying the U.S. state where homicide mortality was recorded.
+
+**Year** - continuous calendar year, used to examine temporal trends and changes in mortality rates.
+
+**Geographic Region** - states in U.S., categorical variables, used to compare regional differences in mortality rates.
+
+### Potential Confounders: 
+
+None in this analysis problem.
