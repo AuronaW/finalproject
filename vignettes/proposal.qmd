@@ -1,0 +1,55 @@
+---
+title: "BST 260 Project Proposal"
+date: 2026-11-18
+author: "Zile Wang"
+format: html
+editor: visual
+---
+
+## Vignette 1: NHANES
+
+```{r}
+library(NHANES)
+data("NHANES", package = "NHANES")
+dim(NHANES)
+# str(NHANES)
+head(NHANES)
+```
+
+### Research Question: 
+
+Which **metabolic** (like BMI and blood pressure)and **lifestyle** factors (like Physical activity) are associated with **diabetes** prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics?
+
+### Data Source and Study Population:
+
+This analysis will use the NHANES dataset from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey.
+
+The unit of analysis is an individual (self-reported) survey participant. The study population will be restricted to adults aged 19 years and older in U.S..
+
+### Outcome Variable:
+
+Primary outcome variable: 'Diabetes'. This is a binary categorical variable with values "yes - individual reported having diabetes" or "no - individual reported not having diabetes".
+
+Only 1% data are missing in this outcome variable, will be excluded.
+
+### Exposure Variables: 
+
+**BMI** - Body mass index, continuous variable ranging from 12.9 to 81.3, with only 4% data missing (NA will be excluded).
+
+**PhysActive** - Physical activitiy, binary categorical variable with values "yes" or "no".
+
+**BPSysAve** - Average systolic blood pressure, continuous variable ranging from 76 to 226, with 14% missing data (will be further explored if excluding these might lead to missing data problem).
+
+### Potential Confounders: 
+
+**Age** - continuous variable in years.
+
+**Gender** - binary categorical variables, "male" or "female".
+
+**Race3** - categorical variable.
+
+**Poverty** - continuous variable, indicating socioeconomic status of individuals.
+
+- These variables are selected before modeling because demographic and socioeconomic characteristics may be related to both metabolic and lifestyle factors and diabetes prevalence, thus being "accounted for" in the model.
+
+## Vignette 2: CDC Homicide Mortality Data
