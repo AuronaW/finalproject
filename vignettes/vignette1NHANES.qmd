@@ -1,0 +1,366 @@
+---
+title: "vignette1NHANES"
+author: "Zile Wang"
+format:
+  html:
+    code-fold: true
+---
+
+## Research Question
+
+Which **metabolic** (like BMI and blood pressure) and **lifestyle** factors (like Physical activity) are associated with **diabetes** prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics (like age, gender, race and poverty) ?
+
+## Data & Pre-processing
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(broom)
+library(patchwork)
+library(car)
+library(pROC)
+```
+
+```{r}
+library(NHANES)
+data("NHANES", package = "NHANES")
+dim(NHANES)
+head(NHANES)
+```
+
+This analysis uses the NHANES dataset obtained from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey. during the 2009-2010 and 2011-20.12 survey cycles. The dataset contains a total of 10000 observations and 77 variables.
+
+#### Data Filtering and Variable Selection
+
+```{r}
+datselect <- NHANES |>
+  filter(Age >= 19) |>
+  select(
+    ID, SurveyYr,
+    Diabetes,
+    BMI, BPSysAve, PhysActive,
+    Age, Gender, Race1, Poverty
+  )
+dim(datselect)
+```
+
+#### Date Summaries and Checking Missingness
+
+```{r}
+datselect |>
+  select(BMI, BPSysAve, Age, Poverty) |>
+  summary()
+table(datselect$Diabetes, useNA = "ifany")
+table(datselect$PhysActive, useNA = "ifany")
+table(datselect$Gender, useNA = "ifany")
+table(datselect$Race1, useNA = "ifany")
+```
+
+#### Finalized Dataset 
+
+```{r}
+dat <- datselect |>
+  drop_na()
+dim(dat)
+```
+
+## Descriptive Statistics
+
+#### Outcome Variable: Diabetes
+
+```{r}
+table(dat$Diabetes)
+prop.table(table(dat$Diabetes))
+```
+
+#### Continuous Covariates: BMI, BPSysAve, Age, Poverty
+
+```{r}
+dat |>
+  group_by(Diabetes) |>
+  summarize(
+    n = n(),
+    across(
+      c(BMI, BPSysAve, Age, Poverty),
+      list(
+        mean = mean,
+        sd = sd,
+        median = median,
+        IQR = IQR
+      )
+    )
+  )
+```
+
+#### Categorical Covariates: PhysActive, Gender, Race1
+
+```{r}
+prop.table(table(dat$PhysActive, dat$Diabetes), margin = 2)
+prop.table(table(dat$Gender, dat$Diabetes), margin = 2)
+prop.table(table(dat$Race1, dat$Diabetes), margin = 2)
+```
+
+#### Summary Table
+
+AI used here:
+
+```{r}
+library(gtsummary)
+
+table1 <- dat |>
+  select(
+    Diabetes,
+    Age, Gender, Race1, Poverty,
+    BMI, BPSysAve, PhysActive
+  ) |>
+  tbl_summary(
+    by = Diabetes,
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)",
+      Poverty ~ "{median} ({p25}, {p75})"
+    ),
+    digits = all_continuous() ~ 2,
+    missing = "no",
+    label = list(
+      Age ~ "Age (years)",
+      Gender ~ "Gender",
+      Race1 ~ "Race/Ethnicity",
+      Poverty ~ "Income-to-poverty ratio",
+      BMI ~ "BMI (kg/m²)",
+      BPSysAve ~ "Systolic blood pressure (mmHg)",
+      PhysActive ~ "Physical activity"
+    )
+  ) |>
+  add_overall() |>
+  bold_labels()
+
+table1
+```
+
+## EDA
+
+#### Histograms 
+
+-- for Continuous Covariates: BMI, BPSysAve, Age, Poverty
+
+```{r}
+histograms <- function (data, covariate) {
+  ggplot(data, aes(x = {{covariate}} )) +
+    geom_histogram(fill = "pink") + 
+    labs(y = "Frequency") +
+    theme_minimal()
+}
+# BMI
+p1 <- histograms(dat, BMI)
+# BPSysAve
+p2 <- histograms(dat, BPSysAve)
+# Age
+p3 <- histograms(dat, Age)
+# Poverty
+p4 <- histograms(dat, Poverty)
+
+(p1 + p2) / (p3 + p4)
+```
+
+Boxplots
+
+-- for Continuous Covariates: BMI, BPSysAve, Age, Poverty by Diabetes
+
+```{r}
+boxplots <- function(data, covariate, ylab) {
+  ggplot(data, aes(x = Diabetes, y = {{ covariate }}, fill = Diabetes)) +
+    geom_boxplot() +
+    labs(x = "Diabetes Status", y = ylab) +
+    theme_minimal()
+}
+# BMI
+p5 <- boxplots(dat, BMI, "BMI")
+# BPSysAve
+p6 <- boxplots(dat, BPSysAve, "BPSysAve")
+# Age
+p7 <- boxplots(dat, Age, "Age")
+# Poverty
+p8 <- boxplots(dat, Poverty, "Poverty")
+
+(p5 + p6) / (p7 + p8)
+```
+
+#### Group-specific Prevalence 
+
+-- for Categorical Covariates: PhysActive, Gender, Race1
+
+```{r}
+prevalence <- function(data, covariate) {
+  data |>
+    group_by({{ covariate }}) |>
+    summarize(
+      n = n(),
+      cases = sum(Diabetes == "Yes"),
+      prevalence = mean(Diabetes == "Yes"),
+      .groups = "drop"
+    )
+}
+# PhysActive
+prevalence(dat, PhysActive)
+# Gender
+prevalence(dat, Gender)
+# Race1
+prevalence(dat, Race1)
+```
+
+#### Correlation Matrix
+
+```{r}
+correlation <- dat |>
+  select(BMI, BPSysAve, Age, Poverty) |>
+  cor()
+round(correlation, 4)
+```
+
+## Logistic Regression Modeling
+
+#### Exposure-Only model
+
+```{r}
+mod1 <- glm(
+  Diabetes ~ BMI + BPSysAve + PhysActive,
+  data = dat, family = binomial()
+)
+summary(mod1)
+```
+
+#### Adjusted-with-Demographic&Socioeconomic model
+
+```{r}
+mod2 <- glm(
+  Diabetes ~ BMI + BPSysAve + PhysActive +
+    Age + Gender + Race1 + Poverty,
+  data = dat, family = binomial()
+)
+summary(mod2)
+```
+
+#### Quadratic model
+
+```{r}
+mod3 <- glm(
+  Diabetes ~ BMI + I(BMI^2) + BPSysAve + I(BPSysAve^2) + 
+    PhysActive + Age + Gender + Race1 + Poverty,
+  data = dat, family = binomial()
+)
+summary(mod3)
+```
+
+#### Pairwise-Interaction model
+
+```{r}
+mod4 <- glm(
+  Diabetes ~ (
+    BMI + BPSysAve + PhysActive + 
+      Age + Gender + Race1 + Poverty
+  )^2,
+  data = dat, family = binomial()
+)
+summary(mod4)
+```
+
+#### Constrained-Backward Selection 
+
+-- all exposure and confounders kept in model
+
+```{r}
+mod_selected <- step(
+  mod4,
+  scope = list( lower = formula(mod2), upper = formula(mod4)),
+  direction = "backward",
+  trace = 0
+)
+summary(mod_selected)
+```
+
+#### Final-Selected model
+
+```{r}
+modFinal <- glm(
+  Diabetes ~ BMI + BPSysAve + PhysActive +
+    Age + Gender + Race1 + Poverty +
+    BMI:BPSysAve + BMI:Poverty + BPSysAve:Age + 
+    PhysActive:Race1 + Age:Race1, 
+  data = dat, family = binomial()
+)
+summary(modFinal)
+```
+
+## Model Diagnostic
+
+#### Overall Fit
+
+```{r}
+modNull <- glm(Diabetes ~ 1, data = dat, family = binomial())
+
+anova(modNull, modFinal, test = "Chisq")
+```
+
+#### Multi-collinearity
+
+```{r}
+vif(mod2)
+```
+
+#### Influential Observations - Deviance Residuals
+
+```{r}
+plot( fitted(modFinal),
+  residuals(modFinal, type = "deviance"),
+  xlab = "Fitted Probability", ylab = "Deviance Residuals",
+  main = "Deviance Residuals vs Fitted Values",
+  pch = 16, cex = 0.5
+)
+abline(h = 0, col = "red", lty = 2)
+```
+
+#### Influential Observations - Cook's Distance
+
+```{r}
+cook <- cooks.distance(modFinal)
+plot( cook, type = "h",
+  xlab = "Observation Index", ylab = "Cook's Distance", 
+  main = "Cook's Distance"
+)
+abline(h = 4 / nrow(dat), col = "red", lty = 2)
+```
+
+#### ROC / AUC
+
+```{r}
+# predicted probability
+dat$predProb <- predict(modFinal, type = "response")
+summary(dat$predProb)
+# ROC / AUC
+rocFinal <- roc(
+  response = dat$Diabetes,
+  predictor = dat$predProb,
+  levels = c("No", "Yes"), direction = "<"
+)
+plot( rocFinal,
+  col = "red",
+  lwd = 2, main = "ROC Curve for the Final Model"
+)
+auc(rocFinal)
+```
+
+Independence of Observations
+
+```{r}
+nrow(dat)
+length(unique(dat$ID))
+
+# repeated participant IDs
+sum(duplicated(dat$ID))
+mean(duplicated(dat$ID))
+
+# frequency of  appearances
+table(table(dat$ID))
+```

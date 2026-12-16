@@ -9,6 +9,7 @@ editor: visual
 ## Vignette 1: NHANES
 
 ```{r}
+#| eval: false
 library(NHANES)
 data("NHANES", package = "NHANES")
 dim(NHANES)
@@ -16,7 +17,7 @@ dim(NHANES)
 head(NHANES)
 ```
 
-### Research Question: 
+### Research Question:
 
 Which **metabolic** (like BMI and blood pressure)and **lifestyle** factors (like Physical activity) are associated with **diabetes** prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics?
 
@@ -34,7 +35,7 @@ Primary outcome variable: 'Diabetes'. This is a binary categorical variable with
 
 Only 1% data are missing in this outcome variable, will be excluded.
 
-### Exposure Variables: 
+### Exposure Variables:
 
 **BMI** - Body mass index, continuous variable ranging from 12.9 to 81.3, with only 4% data missing (NA will be excluded).
 
@@ -42,7 +43,7 @@ Only 1% data are missing in this outcome variable, will be excluded.
 
 **BPSysAve** - Average systolic blood pressure, continuous variable ranging from 76 to 226, with 14% missing data (will be further explored if excluding these might lead to missing data problem).
 
-### Potential Confounders: 
+### Potential Confounders:
 
 **Age** - continuous variable in years.
 
@@ -57,6 +58,7 @@ Only 1% data are missing in this outcome variable, will be excluded.
 ## Vignette 2: CDC Homicide Mortality Data
 
 ```{r}
+#| eval: false
 data(cdcmurd, package="finalproject")
 dim(cdcmurd)
 # str(cdcmurd)
@@ -81,7 +83,7 @@ This analysis will focus on **descriptive statistics and spatiotemporal visualiz
 
 Missing data will be excluded before analyzing.
 
-### Exposure Variables: 
+### Exposure Variables:
 
 **State** - categorical variable identifying the U.S. state where homicide mortality was recorded.
 
@@ -89,6 +91,6 @@ Missing data will be excluded before analyzing.
 
 **Geographic Region** - states in U.S., categorical variables, used to compare regional differences in mortality rates.
 
-### Potential Confounders: 
+### Potential Confounders:
 
 None in this analysis problem.
