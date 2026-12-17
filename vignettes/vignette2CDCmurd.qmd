@@ -1,0 +1,617 @@
+---
+title: "vignette2CDCmurd"
+author: "Zile Wang"
+format:
+  html:
+    code-fold: true
+---
+
+## Research Question
+
+How have homicide **mortality rates** and their **spatiotemporal patterns** varied across U.S. states over time?
+
+## Data & Pre-processing
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(plotly)
+library(leaflet)
+```
+
+```{r}
+data(cdcmurd, package="finalproject")
+dim(cdcmurd)
+head(cdcmurd)
+```
+
+#### Data Structure Exploration
+
+```{r}
+# Number of distinct years and locations
+n_distinct(cdcmurd$YEAR)
+n_distinct(cdcmurd$Location)
+# Number of observations per year
+table(cdcmurd$YEAR)
+# Number of observations per state
+table(table(cdcmurd$Location))
+```
+
+Checking Missingness & Data Cleaning
+
+```{r}
+dat <- cdcmurd |>
+  select(YEAR, Location, Death.Rate, Deaths) |>
+  mutate(
+    Death.Rate = as.numeric(as.character(Death.Rate))
+  )
+colSums(is.na(dat))
+# Missing observations by year / location
+dat |>  filter(is.na(Death.Rate)) |> 
+  group_by(YEAR, Location) |> summarise(mn=mean(Deaths))
+median(cdcmurd$Deaths)
+# Drop missing data
+dat <- dat |> drop_na()
+dim(dat)
+```
+
+#### Finalized Dataset
+
+```{r}
+# Geographic region data
+state_lookup <- data.frame(
+  Location = state.abb,
+  state = state.name,
+  Region = as.character(state.region),
+  lon = state.center$x,
+  lat = state.center$y
+)
+
+# Include District of Columbia
+state_lookup <- bind_rows(
+  state_lookup,
+  data.frame(
+    Location = "District of Columbia",
+    state = "District of Columbia",
+    Region = "South",
+    lon = -77.0163,
+    lat = 38.9047
+  )
+)
+
+state_lookup <- state_lookup |>
+  mutate(
+    Region = ifelse(
+      Region == "North Central",
+      "Midwest",
+      Region
+    ),
+    Region = factor(Region)
+  )
+```
+
+-- Combine geographic data to murder data
+
+```{r}
+datFull <- dat |>
+  left_join(state_lookup, by = "Location")
+head(datFull)
+dim(datFull)
+# colSums(is.na(datFull))   # missingness checked
+```
+
+```{r}
+# Number of available locations per year
+datFull |>
+  count(YEAR)
+
+# Number of available years per location
+datFull |>
+  count(Location) |>
+  arrange(n)
+
+# Number of observations per region
+datFull |>
+  count(Region)
+```
+
+## EDA
+
+#### Overall Death Rate
+
+```{r}
+datFull |>
+  summarize(
+    n = n(),
+    mean = mean(Death.Rate),
+    sd = sd(Death.Rate),
+    min = min(Death.Rate),
+    Q1 = quantile(Death.Rate, 0.25),
+    median = median(Death.Rate),
+    Q3 = quantile(Death.Rate, 0.75),
+    IQR = IQR(Death.Rate),
+    max = max(Death.Rate)
+  )
+# histogram
+ggplot(datFull, aes(x = Death.Rate)) +
+  geom_histogram(fill = "pink", color = "black") +
+  geom_vline(
+    aes(xintercept = mean(Death.Rate), color = "Mean")) +
+  geom_vline(
+    aes(xintercept = median(Death.Rate), color = "Median")) +
+  scale_color_manual(
+    values = c("Mean" = "red", "Median" = "blue")
+  ) + 
+  labs(
+    title = "Distribution of Homicide Mortality Rates",
+    x = "Mortality Rate (per 100,000 Population)",
+    y = "Frequency"
+  ) +
+  theme_minimal()
+# boxplot
+ggplot(datFull, aes(x = Death.Rate)) +
+  geom_boxplot() +
+  labs(x = "Mortality Rate (per 100,000 Population)") +
+  theme_minimal()
+```
+
+#### Extreme Observations
+
+```{r}
+# 10 highest mortality rates
+datFull |>
+  select(YEAR, state, Region, Death.Rate) |>
+  arrange(desc(Death.Rate)) |>
+  head(10)
+# 10 lowest mortality rates
+datFull |>
+  select(YEAR, state, Region, Death.Rate) |>
+  arrange(Death.Rate) |>
+  head(10)
+```
+
+#### Outliers Detection 
+
+```{r}
+q1 = quantile(datFull$Death.Rate, 0.25)
+q3 = quantile(datFull$Death.Rate, 0.75)
+iqr = IQR(datFull$Death.Rate)
+lb <- q1-1.5*iqr
+ub <- q3+1.5*iqr
+outliers <- datFull |>
+  filter(Death.Rate < lb | Death.Rate > ub) |>
+  select(YEAR, state, Region, Death.Rate)
+# outliers by year
+outliers |>
+  count(YEAR, sort = TRUE)
+# outliers by state
+outliers |>
+  count(state, sort = TRUE)
+# outliers by region
+outliers |>
+  count(Region, sort = TRUE)
+```
+
+## Temporal Analysis of Mortality Rate
+
+Annually-grouped Data
+
+```{r}
+annualdat <- datFull |>
+  group_by(YEAR) |>
+  summarize(
+    n = n(),
+    mean = mean(Death.Rate),
+    sd = sd(Death.Rate),
+    IQR = IQR(Death.Rate),
+    min = min(Death.Rate),
+    Q1 = quantile(Death.Rate, 0.25),
+    median = median(Death.Rate),
+    Q3 = quantile(Death.Rate, 0.75),
+    max = max(Death.Rate),
+    IQR = IQR(Death.Rate),
+    .groups = "drop"
+  )
+head(annualdat)
+```
+
+#### Annual Central Tendency by Line Plot
+
+```{r}
+ggplot(annualdat, aes(x = as.factor(YEAR))) + 
+  geom_ribbon(
+    aes(ymin = mean - sd, ymax = mean + sd, group = 1),
+    fill = "yellow", alpha = 0.15) +
+  geom_line(
+    aes(y = mean, color = "Mean", group = 1)) +
+  geom_line(
+    aes(y = median, color = "Median", group = 1)) +
+  geom_point(aes(y = mean, color = "Mean")) +
+  geom_point(aes(y = median, color = "Median")) +
+  scale_color_manual(values = c("Mean" = "red", "Median" = "blue")) +
+  labs(
+    title = "Annual Central Tendency of Homicide Mortality Rates",
+    x = "Year",
+    y = "Mortality Rate (per 100,000 Population)"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+```
+
+#### Temporal Changes in Distribution and Variability by Boxplots
+
+```{r}
+ggplot(datFull, aes(x = factor(YEAR), y = Death.Rate)) +
+  geom_boxplot(
+    fill = "pink",
+    alpha = 0.7
+  ) +
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    color = "red",
+    size = 2
+  ) +
+  labs(
+    title = "Distribution of Homicide Mortality Rates by Year",
+    x = "Year",
+    y = "Mortality Rate (per 100,000 Population)",
+    caption = "Red points represent annual mean mortality rates."
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+```
+
+## Spatial Analysis
+
+Regionally-grouped Data
+
+```{r}
+regiondat <- datFull |>
+  group_by(Region) |>
+  summarize(
+    n = n(),
+    n_states = n_distinct(state),
+    mean = mean(Death.Rate),
+    sd = sd(Death.Rate),
+    min = min(Death.Rate),
+    Q1 = quantile(Death.Rate, 0.25),
+    median = median(Death.Rate),
+    Q3 = quantile(Death.Rate, 0.75),
+    max = max(Death.Rate),
+    IQR = IQR(Death.Rate),
+    .groups = "drop"
+  ) |>
+  arrange(desc(mean))
+head(regiondat)
+```
+
+#### Regional Central Tendency by Barplot
+
+```{r}
+ggplot(regiondat, aes(x = reorder(Region, mean), y = mean)) +
+  geom_col(
+    aes(fill = Region),
+    width = 0.6,
+    alpha = 0.7
+  ) +
+  geom_errorbar(
+    aes(ymin = mean - sd, ymax = mean + sd),
+    width = 0.15
+  ) +
+  geom_point(
+    aes(y = median),
+    color = "blue",
+    size = 3
+  ) +
+  labs(
+    title = "Central Tendency of Homicide Mortality Rates by Region",
+    x = "Geographic Region",
+    y = "Mortality Rate (per 100,000 Population)",
+    caption = "Bars represent means; error bars represent mean ± SD;
+blue points represent medians."
+  ) +
+  theme_minimal()
+```
+
+#### Regional Changes in Distribution and Variability by Boxplots
+
+```{r}
+ggplot(datFull, aes(x = Region, y = Death.Rate, fill = Region)) +
+  geom_boxplot() +
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    color = "pink",
+    size = 2
+  ) +
+  labs(
+    title = "Distribution of Homicide Mortality Rates by Region",
+    x = "Geographic Region",
+    y = "Mortality Rate (per 100,000 Population)",
+    caption = "Red points represent regional mean mortality rates."
+  ) +
+  theme_minimal()
+```
+
+#### State-level Summarized Data
+
+```{r}
+statedat <- datFull |>
+  group_by(Location, state, Region, lon, lat) |>
+  summarize(
+    n_years = n_distinct(YEAR),
+    mean = mean(Death.Rate),
+    sd = sd(Death.Rate),
+    min = min(Death.Rate),
+    Q1 = quantile(Death.Rate, 0.25),
+    median = median(Death.Rate),
+    Q3 = quantile(Death.Rate, 0.75),
+    max = max(Death.Rate),
+    IQR = IQR(Death.Rate),
+    .groups = "drop"
+  ) |>
+  arrange(desc(mean))
+head(statedat)
+```
+
+#### Extreme State Observations
+
+```{r}
+# 5 states with highest average mortality rates
+statedat |>
+  select(state, Region, mean) |>
+  arrange(desc(mean)) |>
+  head(5)
+# 5 states with lowest average mortality rates
+statedat |>
+  select(state, Region, mean) |>
+  arrange(mean) |>
+  head(5)
+```
+
+Barplot
+
+```{r}
+#| fig-width: 8
+#| fig-height: 10
+ggplot(statedat,
+       aes(x = reorder(state, mean), y = mean, fill = Region)) +
+  geom_col(alpha = 0.8) +
+  geom_hline(
+    yintercept = mean(datFull$Death.Rate),
+    color = "red",
+    linetype = "dashed"
+  ) +
+  coord_flip() +
+  scale_color_manual(
+    values = c(
+      "Midwest" = "pink",
+      "Northeast" = "mediumpurple",
+      "South" = "orange",
+      "West" = "lightgreen"
+    )
+  ) +
+  labs(
+    title = "Average Homicide Mortality Rates by State",
+    x = "State",
+    y = "Average Mortality Rate (per 100,000 Population)",
+    caption = "Red dashed line represents the overall state-year mean."
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    panel.grid.major.y = element_blank()
+  )
+```
+
+## Spatiotemporal Analysis
+
+#### Spaghetti Plot by Region (State-specific Line Plots)
+
+```{r}
+state.trends <- datFull |>
+  select(YEAR, state, Region, Death.Rate) |>
+  complete(            # complete() is used to "fill in" missingness as NA as a compensate
+    nesting(state, Region),
+    YEAR
+  ) |>
+  arrange(state, YEAR)
+
+ggplot(state.trends,
+       aes(x = YEAR, y = Death.Rate, group = state)) +
+  geom_line(
+    aes(color = Region), 
+    linewidth = 0.7) +
+  geom_line(
+    data = filter(annualdat), aes(x = YEAR, y = mean),
+    inherit.aes = FALSE,
+    color = "red",
+    linewidth = 0.6) +
+  facet_wrap(~ Region, ncol = 2) +
+  scale_color_manual(
+    values = c(
+      "Midwest" = "pink",
+      "Northeast" = "mediumpurple",
+      "South" = "orange",
+      "West" = "lightgreen"
+    )
+  ) +
+  labs(
+    title = "State-Specific Mortality Trends",
+    x = "Year",
+    y = "Mortality Rate (per 100,000 Population)",
+    caption = "Red dashed line represents the overall annual mean"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    strip.text = element_text(face = "bold", size = 11),
+    panel.grid.minor = element_blank(),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+```
+
+#### State-Year Mortality Rate Heatmap
+
+```{r}
+#| fig-width: 10
+#| fig-height: 12
+heatmapdat <- datFull |>
+  select(YEAR, state, Region, Death.Rate) |>
+  complete(
+    nesting(state, Region),
+    YEAR = sort(unique(datFull$YEAR))
+  ) |>
+  left_join(
+    statedat |> select(state, mean),
+    by = "state"
+  )
+heatmapdat <- heatmapdat |>
+  mutate(
+    Region = factor( Region, levels = c("South", "Midwest", "West", "Northeast"))
+  )
+
+ggplot(heatmapdat,
+       aes(x = factor(YEAR), y = state, fill = Death.Rate)) +
+  geom_tile(color = "white", linewidth = 0.3) +
+  facet_grid(
+    Region ~ .,
+    scales = "free_y",
+    space = "free_y"
+  ) +
+  scale_fill_gradient(low = "lightyellow", high = "darkred", na.value = "grey80") +
+  labs(
+    title = "State-Year Mortality Rate Heatmap by Region",
+    x = "Year", fill = "Mortality Rate",
+    caption = "Grey cells represent missing observations."
+  ) +
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank(),
+    panel.spacing = unit(0.5, "lines"),
+    strip.text.y = element_text(face = "bold", size = 11),
+    axis.text.y = element_text(size = 9),
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    legend.position = "right"
+  )
+```
+
+#### Interactive Spatiotemporal Plot
+
+Data Preparation
+
+```{r}
+all_centers <- datFull |>
+  select(Location, state, Region, lon, lat) |>
+  distinct()
+rates <- datFull |>
+  select(Location, YEAR, Death.Rate) |>
+  complete(
+    Location,
+    YEAR = sort(unique(datFull$YEAR))
+  ) |>
+  group_by(Location) |>
+  arrange(YEAR, .by_group = TRUE) |>
+  mutate(
+    change = ifelse(
+      YEAR - lag(YEAR) == 1,
+      Death.Rate - lag(Death.Rate),
+      NA_real_
+    )
+  ) |>
+  ungroup()
+historical <- datFull |>
+  group_by(Location) |>
+  summarize(
+    mean = mean(Death.Rate),
+    sd = sd(Death.Rate),
+    median = median(Death.Rate),
+    IQR = IQR(Death.Rate),
+    min = min(Death.Rate),
+    max = max(Death.Rate),
+    n_years = n(),
+    .groups = "drop"
+  )
+mapdat <- all_centers |>
+  left_join(rates, by = "Location") |>
+  left_join(historical, by = "Location")
+```
+
+Create Color Palette
+
+```{r}
+pal <- colorNumeric(
+  palette = "YlOrRd",
+  domain = mapdat$Death.Rate,
+  na.color = "grey80"
+)
+```
+
+Render the Proportional Circle Map
+
+```{r}
+m <- leaflet(width = "100%", height = 750) %>%
+  addProviderTiles(providers$Esri.WorldTopoMap) %>%
+  setView(lng = -98.5795, lat = 39.8283, zoom = 4)
+
+years <- sort(unique(mapdat$YEAR), decreasing = TRUE)
+
+for (yr in years) {
+  
+  yeardat <- mapdat |>
+    filter(YEAR == yr)
+  
+  m <- m %>%
+    addCircleMarkers(
+      data = yeardat,
+      lng = ~lon,
+      lat = ~lat,
+      radius = ~ifelse(is.na(Death.Rate), 3,
+                       pmax(3, Death.Rate)),
+      color = ~pal(Death.Rate),
+      fillColor = ~pal(Death.Rate),
+      fillOpacity = 0.7,
+      stroke = TRUE,
+      weight = 1,
+      group = as.character(yr),
+      popup = ~paste0(
+        "<strong>", state, "</strong>",
+        "<br>Region: ", Region,
+        "<br>Year: ", YEAR,
+        "<br>Mortality Rate: ", round(Death.Rate, 2),
+        "<br>Change from Previous Year: ", round(change, 2),
+        "<hr>",
+        "<strong>Historical Statistics</strong>",
+        "<br>Mean: ", round(mean, 2),
+        "<br>SD: ", round(sd, 2),
+        "<br>Median: ", round(median, 2),
+        "<br>IQR: ", round(IQR, 2),
+        "<br>Min: ", round(min, 2),
+        "<br>Max: ", round(max, 2),
+        "<br>Available Years: ", n_years
+      )
+    )
+}
+
+m <- m %>%
+  addLegend(
+    pal = pal,
+    values = mapdat$Death.Rate,
+    opacity = 0.7,
+    title = "Mortality Rate<br>(per 100,000 population)",
+    position = "bottomleft"
+  ) %>%
+  addLayersControl(
+    baseGroups = as.character(years),
+    options = layersControlOptions(collapsed = FALSE)
+  ) %>%
+  hideGroup(as.character(years[-1]))
+
+m
+```
