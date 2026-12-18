@@ -5,12 +5,12 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>project code and narrative • finalproject</title>
+<title>BST260 Intro to DS Data Analysis Using NHANES and CDCmurd Data • finalproject</title>
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="project code and narrative">
+<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="BST260 Intro to DS Data Analysis Using NHANES and CDCmurd Data">
 <meta name="description" content="This package contains and records the steps of the final project for BST 260 Introduction to Data Science. It provides public health datasets and both visualization and analysis tools for exploring patterns in health outcomes.">
 <meta property="og:description" content="This package contains and records the steps of the final project for BST 260 Introduction to Data Science. It provides public health datasets and both visualization and analysis tools for exploring patterns in health outcomes.">
 </head>
@@ -35,8 +35,9 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/instructions.html">Instructions for BST260 projects, 2026</a></li>
-    <li><a class="dropdown-item" href="articles/stubs.html">Stubs for BST260 projects, 2026</a></li>
+<li><a class="dropdown-item" href="articles/proposal.html">BST 260 Project Proposal</a></li>
+    <li><a class="dropdown-item" href="articles/vignette1NHANES.html">How are metabolic (BMI and blood pressure) and lifestyle factors (Physical activity) are associated with diabetes prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics (age, gender, race and poverty) ?</a></li>
+    <li><a class="dropdown-item" href="articles/vignette2CDCmurd.html">How have homicide mortality rates and their spatiotemporal patterns varied across U.S. states over time?</a></li>
   </ul>
 </li>
       </ul>
@@ -55,10 +56,76 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="finalproject">finalproject<a class="anchor" aria-label="anchor" href="#finalproject"></a>
 </h1></div>
-<p>Instructions and template for projects for 2026 HSPH BST260</p>
-<p>Your project will be a working GitHub pages site that presents your interpretation of features of public health datasets.</p>
-<p>Please see <a href="https://vjcitn.github.io/bst260project-template/articles/instructions.html" class="external-link">instructions</a> to set up the infrastructure for your project and to learn about available datasets</p>
-<p>Please see <a href="https://vjcitn.github.io/bst260project-template/articles/stubs.html" class="external-link">project suggestion text</a> for some suggestions of how you might proceed with project work on selected datasets. More content will be added to this page in the near future.</p>
+<div class="section level3">
+<h3 id="zile-wang">Zile Wang<a class="anchor" aria-label="anchor" href="#zile-wang"></a>
+</h3>
+<div class="section level4">
+<h4 id="harvard-th-chan-school-of-public-health---bst-260">Harvard T.H. Chan School of Public Health - BST 260<a class="anchor" aria-label="anchor" href="#harvard-th-chan-school-of-public-health---bst-260"></a>
+</h4>
+</div>
+</div>
+<div class="section level3">
+<h3 id="project-overview">Project Overview<a class="anchor" aria-label="anchor" href="#project-overview"></a>
+</h3>
+<p>Welcome to the final project for BST 260.</p>
+<p>Here it explores 2 public health topics using 2 seperate real-world dataset from NHANES and the CDC. The first analysis investigates the associations between metabolic indicators, lifestyle factors and prevalence of diabetes among U.S. adults, while the second explores how homicide mortality rates vary across U.S. states and over years. Through data exploration, statistical modeling, and data visualization in R, this project aims to narrow down into the data, gain meaningful insights from the analysis, and better understand these public health issues.</p>
+<p>Audiences are encouraged to explore the two analyses below for detailed methods, results, and interactive visualizations.</p>
+</div>
+<div class="section level3">
+<h3 id="analysis-1-nhanes-data">Analysis 1: NHANES data<a class="anchor" aria-label="anchor" href="#analysis-1-nhanes-data"></a>
+</h3>
+</div>
+<div class="section level3">
+<h3 id="association-between-diabetes-and-metabolic-and-lifestyle-factors">Association between Diabetes and Metabolic and Lifestyle Factors<a class="anchor" aria-label="anchor" href="#association-between-diabetes-and-metabolic-and-lifestyle-factors"></a>
+</h3>
+<p>Diabetes is a common chronic health condition associated with various biological, physiological, and socioeconomic factors. This analysis aims to investigate the associations of BMI, systolic blood pressure, and physical activity with diabetes using NHANES data. Descriptive analysis and logistic regression models were used to explore and examine the associations while adjusting for demographic and socioeconomic characteristics. Among the three primary exposures, BMI showed the clearest positive association with diabetes after adjustment. Systolic blood pressure and physical activity showed positive and negative estimated associations, respectively, but neither was statistically significant conditioned on the picked covariate values.</p>
+<p align="center">
+</p>
+<p><img src="reference/figures/nhanes.png" width="75%"><img src="reference/figures/nhanes_roc.png" width="67%"></p>
+
+<div class="section level4">
+<h4 id="please-click-here-to-read-more-about-the-nhanes-analysis">
+<a href="https://AuronaW.github.io/finalproject/articles/vignette1NHANES.html">Please click here to read more about the NHANES analysis!</a><a class="anchor" aria-label="anchor" href="#please-click-here-to-read-more-about-the-nhanes-analysis"></a>
+</h4>
+</div>
+</div>
+<div class="section level3">
+<h3 id="analysis-2-cdcmurd-data">Analysis 2: CDCmurd data<a class="anchor" aria-label="anchor" href="#analysis-2-cdcmurd-data"></a>
+</h3>
+</div>
+<div class="section level3">
+<h3 id="spatiotemporal-patterns-of-homicide-mortality-rate-in-us">Spatiotemporal Patterns of Homicide Mortality Rate in U.S.<a class="anchor" aria-label="anchor" href="#spatiotemporal-patterns-of-homicide-mortality-rate-in-us"></a>
+</h3>
+<p>This study explores the spatial and temporal patterns of homicide mortality rates across U.S. states using CDC mortality data, from year of 2005 and 2014–2024. Descriptive statistics and multiple data visualizations were applied to 584 state-year observations after dropping missing values. Mortality rates increased noticeably around 2020–2021, followed by a general decline toward 2024. South region consistently showed higher mortality rates than other regions, while Northeast generally had the lowest. These geographic differences were relatively persistent over time. However, temporal patterns varied across individual states. An interactive proportional circle map was also developed to integrate these findings and allow audiences to further explore.</p>
+<p align="center">
+</p>
+<p><img src="reference/figures/cdc_ranking.png" width="48%"><img src="reference/figures/cdc_heatmap.png" width="49%"></p>
+
+<div class="section level4">
+<h4 id="please-click-here-to-read-more-about-the-cdc-homicide-mortality-analysis">
+<a href="https://AuronaW.github.io/finalproject/articles/vignette2CDCmurd.html">Please click here to read more about the CDC Homicide Mortality analysis!</a><a class="anchor" aria-label="anchor" href="#please-click-here-to-read-more-about-the-cdc-homicide-mortality-analysis"></a>
+</h4>
+</div>
+</div>
+<div class="section level3">
+<h3 id="learn-more">Learn More…<a class="anchor" aria-label="anchor" href="#learn-more"></a>
+</h3>
+<p><a href="articles/proposal.html">Project Proposal</a></p>
+</div>
+<div class="section level3">
+<h3 id="raw-data-sources">Raw Data Sources:<a class="anchor" aria-label="anchor" href="#raw-data-sources"></a>
+</h3>
+<ul>
+<li><a href="https://www.cdc.gov/nchs/nhanes/" class="external-link">National Health and Nutrition Examination Survey (NHANES)</a></li>
+<li><a href="https://www.cdc.gov/nchs/state-stats/deaths/homicide.html" class="external-link">CDC Mortality Data</a></li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="section"></h2>
+</div>
+<div class="section level2">
+<h2 id="section-1"></h2>
+</div>
 </div>
   </main><aside class="col-md-3"><div class="links">
 <h2 data-toc-skip>Links</h2>
