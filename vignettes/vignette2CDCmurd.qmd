@@ -1,18 +1,24 @@
 ---
-title: "vignette2CDCmurd"
+title: "How have homicide mortality rates and their spatiotemporal patterns varied across U.S. states over time?"
 author: "Zile Wang"
 format:
   html:
     code-fold: true
 ---
 
-## Research Question
+## Abstract
 
-How have homicide **mortality rates** and their **spatiotemporal patterns** varied across U.S. states over time?
+This study explores the spatial and temporal patterns of homicide mortality rates across U.S. states using CDC mortality data, from year of 2005 and 2014–2024. Descriptive statistics and multiple data visualizations were applied to 584 state-year observations after dropping missing values. Mortality rates increased noticeably around 2020–2021, followed by a general decline toward 2024. South region consistently showed higher mortality rates than other regions, while Northeast generally had the lowest. These geographic differences were relatively persistent over time. However, temporal patterns varied across individual states. An interactive proportional circle map was also developed to integrate these findings and allow audiences to further explore.
+
+## Introduction
+
+Homicide mortality is an important topic in society, as well as a serious public health concern in the United States. Previous studies have documented a recent rise in homicide mortality, particularly around 2020–2021, and that southern part of U.S. tend to have mortality concerns persistantly. Mortality rates may vary considerably across states and over time, and examining overall mortality rates alone could hide important geographic differences and temporal patterns. This study uses the CDC homicide mortality dataset to explore how homicide mortality rates vary across U.S. states and geographic regions over time. Descriptive statistics and various data visualizations are mainly used to explore temporal, spatial, and combined spatiotemporal patterns.
 
 ## Data & Pre-processing
 
 ```{r}
+#| message: false
+#| warning: false
 library(dplyr)
 library(tidyr)
 library(ggplot2)
@@ -23,8 +29,10 @@ library(leaflet)
 ```{r}
 data(cdcmurd, package="finalproject")
 dim(cdcmurd)
-head(cdcmurd)
+# head(cdcmurd)
 ```
+
+This study uses the CDC homicide mortality dataset, 'cdcmurd', from the R package provided in 'finalproject', which contains state level homicide mortality data discussed in lectures and problem set 3. The dataset contains a total of 612 observations and 5 variables, including year, state, monicide mortality rate, death count and a URL (not needed).
 
 #### Data Structure Exploration
 
@@ -34,27 +42,31 @@ n_distinct(cdcmurd$YEAR)
 n_distinct(cdcmurd$Location)
 # Number of observations per year
 table(cdcmurd$YEAR)
-# Number of observations per state
-table(table(cdcmurd$Location))
 ```
 
-Checking Missingness & Data Cleaning
+The unit of analysis will be a state-year observation, and the primary outcome of interest is in murder rates per 100000 population (in order to account for the difference in population base). The study population will cover the 50 U.S. states plus District of Columbia (a total of 51 locations) across 12 diffferent years available (2005, 2014 to 2024).
+
+#### Checking Missingness & Data Cleaning
 
 ```{r}
+#| message: false
+#| warning: false
 dat <- cdcmurd |>
   select(YEAR, Location, Death.Rate, Deaths) |>
   mutate(
     Death.Rate = as.numeric(as.character(Death.Rate))
   )
 colSums(is.na(dat))
-# Missing observations by year / location
+# Missing observations by year-location pattern 
 dat |>  filter(is.na(Death.Rate)) |> 
-  group_by(YEAR, Location) |> summarise(mn=mean(Deaths))
+  group_by(YEAR, Location) |> summarise(Death=Deaths)
 median(cdcmurd$Deaths)
 # Drop missing data
 dat <- dat |> drop_na()
 dim(dat)
 ```
+
+Among the 612 original observations, 28 (4.58%) had missing death rates, while no missing values identified in year, location, or death count. By looking deeper into the missing observations, they all have a very low death count (no more than 20, ranging from 10-19) while the overall median death counts from this dataset is 250. Thus, the missingness is probably due to the tiny counts. Since the outcome of interest of this study is death rate, and the proportion of missingness was relatively small, they were dropped. The dataset is left with 584 observations and 4 variables (Year, Location, Death rate, Death counts).
 
 #### Finalized Dataset
 
@@ -101,26 +113,17 @@ dim(datFull)
 # colSums(is.na(datFull))   # missingness checked
 ```
 
-```{r}
-# Number of available locations per year
-datFull |>
-  count(YEAR)
+To further explore spatiotemporal trend, additional geographic information was left-joined to the previously cleaned data, including full state names for 'location', longitude and latitude for later ploting, and their geographic region categories (Northeast, Midwest, South, and West), which were all obtained from the built-in R dateset. (Note that District of Columbia is manually added and classified into South region.)
 
-# Number of available years per location
-datFull |>
-  count(Location) |>
-  arrange(n)
-
-# Number of observations per region
-datFull |>
-  count(Region)
-```
+The finalized dataset has 584 observations and the 8 variables.
 
 ## EDA
 
 #### Overall Death Rate
 
 ```{r}
+#| message: false
+#| warning: false
 datFull |>
   summarize(
     n = n(),
@@ -144,7 +147,7 @@ ggplot(datFull, aes(x = Death.Rate)) +
     values = c("Mean" = "red", "Median" = "blue")
   ) + 
   labs(
-    title = "Distribution of Homicide Mortality Rates",
+    title = "Distribution of Mortality Rates",
     x = "Mortality Rate (per 100,000 Population)",
     y = "Frequency"
   ) +
@@ -155,6 +158,10 @@ ggplot(datFull, aes(x = Death.Rate)) +
   labs(x = "Mortality Rate (per 100,000 Population)") +
   theme_minimal()
 ```
+
+The overall mean mortality rate is 6.72 per 100000 population, and median of 6.1. As shown in histogram, the red vertical line represents mean and blue for median. We can also observe that the overall distribution is right-skewed with a heavy right tail.
+
+There is significant variation across all mortality rate data, the overall range is 33.1 (0, 33.1) with IQR = 4.9 and standard deviation = 4.32, again indicating extreme values on right tail. This is visualized as in the boxplot.
 
 #### Extreme Observations
 
@@ -171,7 +178,11 @@ datFull |>
   head(10)
 ```
 
-#### Outliers Detection 
+The study further listed out the 10 highest and 10 lowest mortality rates and their corresponding year-state-region information. It is noticable that all 10 highest mortality rate records are from the South region, 7 out of them are from District of Columbia. 8 out of 10 happened in the years of 2020-2024.
+
+Also, 7 out of 10 lowest mortality rate records are from the Northeast region. None of these happened in the years of 2022-2024.
+
+#### Outliers Detection
 
 ```{r}
 q1 = quantile(datFull$Death.Rate, 0.25)
@@ -179,6 +190,8 @@ q3 = quantile(datFull$Death.Rate, 0.75)
 iqr = IQR(datFull$Death.Rate)
 lb <- q1-1.5*iqr
 ub <- q3+1.5*iqr
+# lb
+# ub
 outliers <- datFull |>
   filter(Death.Rate < lb | Death.Rate > ub) |>
   select(YEAR, state, Region, Death.Rate)
@@ -193,9 +206,13 @@ outliers |>
   count(Region, sort = TRUE)
 ```
 
+A total of 20 outliers were detected by filtering all the observations that is outside of the interval-bound \[ Q1-1.5\*IQR , Q3+1.5\*IQR \], which is \[-3.75, 15.85\]. Among them, all 20 outliers are from the South region, including 10 from District of Columbia, 5 from Mississippi, 4 from Louisiana, and 1 from Alabama. If counted by year, 75% outliers are from years 2020-2024.
+
+These outliers were kept in dataset since they might reflect temporal or spatial trend information, not only data errors.
+
 ## Temporal Analysis of Mortality Rate
 
-Annually-grouped Data
+#### Annually-grouped Data: 
 
 ```{r}
 annualdat <- datFull |>
@@ -212,9 +229,12 @@ annualdat <- datFull |>
     max = max(Death.Rate),
     IQR = IQR(Death.Rate),
     .groups = "drop"
-  )
+  ) |>
+  arrange(YEAR)
 head(annualdat)
 ```
+
+A annually-grouped summary dataset was prepared for exploring temporal trend in mortality rates. The first 6 rows are shown above (a total of 12 rows, each row represents one year).
 
 #### Annual Central Tendency by Line Plot
 
@@ -231,7 +251,7 @@ ggplot(annualdat, aes(x = as.factor(YEAR))) +
   geom_point(aes(y = median, color = "Median")) +
   scale_color_manual(values = c("Mean" = "red", "Median" = "blue")) +
   labs(
-    title = "Annual Central Tendency of Homicide Mortality Rates",
+    title = "Annual Central Tendency of Mortality Rates",
     x = "Year",
     y = "Mortality Rate (per 100,000 Population)"
   ) +
@@ -240,6 +260,12 @@ ggplot(annualdat, aes(x = as.factor(YEAR))) +
     axis.text.x = element_text(angle = 45, hjust = 1)
   )
 ```
+
+Mean and median mortality rates follow a similar tempotal pattern: decreased from 2005 to 2014 (a "jump", no year data in between), then an increased trend between 2014 and 2017, then dropped sligthly between 2017 and 2019, followed by a substantial increasing trend from 2019 to 2021, and lastly a continuous decreasing trend up to 2024.
+
+Mean (the red line) is consistently higher than median (the blue line), supports the right-skewness observed in EDA.
+
+The yellow shaded area represents the range: Mean $\pm$ 1 \* Standandard Deviation, becomes noticeably wider between 2019 and 2023, indicating a greater variability in mortality rates data during this period.
 
 #### Temporal Changes in Distribution and Variability by Boxplots
 
@@ -256,7 +282,7 @@ ggplot(datFull, aes(x = factor(YEAR), y = Death.Rate)) +
     size = 2
   ) +
   labs(
-    title = "Distribution of Homicide Mortality Rates by Year",
+    title = "Distribution of Mortality Rates by Year",
     x = "Year",
     y = "Mortality Rate (per 100,000 Population)",
     caption = "Red points represent annual mean mortality rates."
@@ -267,9 +293,13 @@ ggplot(datFull, aes(x = factor(YEAR), y = Death.Rate)) +
   )
 ```
 
+The above boxplot provide additional insights in distribution and variability changes over years. Between 2020 and 2022, both the lower and upper quartiles shifted upward compared to previous years, meaning the increase in mortality rates was a trend, not only driven by a few extreme observations.
+
+The IQR also became noticeably wider in 2021, indicating greater variability across states in that year. Since 2022, the distribution gradually shrank, shifted downward, and became less dispersed. However, several extremely high mortality rates remained, with the highest observed mortality rate in 2023.
+
 ## Spatial Analysis
 
-Regionally-grouped Data
+#### Regionally-grouped Data
 
 ```{r}
 regiondat <- datFull |>
@@ -291,6 +321,8 @@ regiondat <- datFull |>
 head(regiondat)
 ```
 
+A regionally-grouped summary dataset was prepared for exploring geographical trend, particularly regional, in mortality rates. A total of 4 rows are shown above, each represents one region.
+
 #### Regional Central Tendency by Barplot
 
 ```{r}
@@ -310,16 +342,18 @@ ggplot(regiondat, aes(x = reorder(Region, mean), y = mean)) +
     size = 3
   ) +
   labs(
-    title = "Central Tendency of Homicide Mortality Rates by Region",
-    x = "Geographic Region",
-    y = "Mortality Rate (per 100,000 Population)",
-    caption = "Bars represent means; error bars represent mean ± SD;
-blue points represent medians."
+    title = "Central Tendency of Mortality Rates by Region",
+    x = "Geographic Regions",
+    y = "Mortality Rate (per 100,000 Population)"
   ) +
   theme_minimal()
 ```
 
-#### Regional Changes in Distribution and Variability by Boxplots
+The height of each bar represents the mean homicide mortality rate of all state-year observations within each region. The blue points represent regional medians, while the error bars represent mean $\pm$ 1\* standard deviation, representing within-region variability.
+
+South has the highest mean and median mortality rates (9.96 and 8.50 per 100,000 population, respectively), followed by the Midwest, West, and Northeast. The mean mortality rate in the South is roughly three times that in the Northeast (3.44). South also has the largest within-region variability, SD of 4.88, while Northeast has the smallest SD of 1.78.
+
+#### Regional Difference in Distribution and Variability by Boxplots
 
 ```{r}
 ggplot(datFull, aes(x = Region, y = Death.Rate, fill = Region)) +
@@ -327,19 +361,21 @@ ggplot(datFull, aes(x = Region, y = Death.Rate, fill = Region)) +
   stat_summary(
     fun = mean,
     geom = "point",
-    color = "pink",
+    color = "red",
     size = 2
   ) +
   labs(
-    title = "Distribution of Homicide Mortality Rates by Region",
-    x = "Geographic Region",
+    title = "Distribution of Mortality Rates by Region",
+    x = "Geographic Regions",
     y = "Mortality Rate (per 100,000 Population)",
     caption = "Red points represent regional mean mortality rates."
   ) +
   theme_minimal()
 ```
 
-#### State-level Summarized Data
+The boxplots agreed with the observations on distrubutions above. Additionally, both tth the lower and upper quartiles are clearly higher in South than in other three regions, meaning that it had has an overall higher mortality rate, which is not only driven by the extreme observations although with the longest upper tail. Midwest and West have relatively similar distributions, with overlap between their IQRs. Northeast has the narrowest IQR and generally lower mortality rates.
+
+#### State-level-grouped Data
 
 ```{r}
 statedat <- datFull |>
@@ -360,22 +396,9 @@ statedat <- datFull |>
 head(statedat)
 ```
 
-#### Extreme State Observations
+A state-level-grouped summary dataset was prepared for exploring geographical trend, particularly state level, in mortality rates. The first 6 rows are shown above (a total of 51 rows, each row represents one specific state).
 
-```{r}
-# 5 states with highest average mortality rates
-statedat |>
-  select(state, Region, mean) |>
-  arrange(desc(mean)) |>
-  head(5)
-# 5 states with lowest average mortality rates
-statedat |>
-  select(state, Region, mean) |>
-  arrange(mean) |>
-  head(5)
-```
-
-Barplot
+#### State-level Average Mortality Rates Comparison
 
 ```{r}
 #| fig-width: 8
@@ -389,7 +412,7 @@ ggplot(statedat,
     linetype = "dashed"
   ) +
   coord_flip() +
-  scale_color_manual(
+  scale_fill_manual(
     values = c(
       "Midwest" = "pink",
       "Northeast" = "mediumpurple",
@@ -399,9 +422,8 @@ ggplot(statedat,
   ) +
   labs(
     title = "Average Homicide Mortality Rates by State",
-    x = "State",
-    y = "Average Mortality Rate (per 100,000 Population)",
-    caption = "Red dashed line represents the overall state-year mean."
+    x = "States",
+    y = "Average Mortality Rate (per 100,000 Population)"
   ) +
   theme_minimal() +
   theme(
@@ -410,52 +432,13 @@ ggplot(statedat,
   )
 ```
 
+Each bar represents the average mortality rate for each state across all years, with colors indicating geographic regions, where the bars are sorted descendingly. The red dashed line represents the overall mean mortality rate of 6.72 per 100,000 population.
+
+Significant differences in mean mortality rates are observed across states. The District of Columbia has the highest average mortality rate, followed by Mississippi, Louisiana, and Alabama, which are all from South, thus we could conclude that the higher regional mortality rate observed previously is a true trend rather than driven by only the District of Columbia. In contrast, most states in the Northeast have average mortality rates below the overall mean, with New Hampshire having the lowest.
+
+However, differences also exist among states within the same region, like in the South, Midwest, and West, where some exceed the overall mean and some remain low. Therefore, regional averages alone may have hidden geographic variability information.
+
 ## Spatiotemporal Analysis
-
-#### Spaghetti Plot by Region (State-specific Line Plots)
-
-```{r}
-state.trends <- datFull |>
-  select(YEAR, state, Region, Death.Rate) |>
-  complete(            # complete() is used to "fill in" missingness as NA as a compensate
-    nesting(state, Region),
-    YEAR
-  ) |>
-  arrange(state, YEAR)
-
-ggplot(state.trends,
-       aes(x = YEAR, y = Death.Rate, group = state)) +
-  geom_line(
-    aes(color = Region), 
-    linewidth = 0.7) +
-  geom_line(
-    data = filter(annualdat), aes(x = YEAR, y = mean),
-    inherit.aes = FALSE,
-    color = "red",
-    linewidth = 0.6) +
-  facet_wrap(~ Region, ncol = 2) +
-  scale_color_manual(
-    values = c(
-      "Midwest" = "pink",
-      "Northeast" = "mediumpurple",
-      "South" = "orange",
-      "West" = "lightgreen"
-    )
-  ) +
-  labs(
-    title = "State-Specific Mortality Trends",
-    x = "Year",
-    y = "Mortality Rate (per 100,000 Population)",
-    caption = "Red dashed line represents the overall annual mean"
-  ) +
-  theme_minimal() +
-  theme(
-    legend.position = "none",
-    strip.text = element_text(face = "bold", size = 11),
-    panel.grid.minor = element_blank(),
-    axis.text.x = element_text(angle = 45, hjust = 1)
-  )
-```
 
 #### State-Year Mortality Rate Heatmap
 
@@ -467,11 +450,7 @@ heatmapdat <- datFull |>
   complete(
     nesting(state, Region),
     YEAR = sort(unique(datFull$YEAR))
-  ) |>
-  left_join(
-    statedat |> select(state, mean),
-    by = "state"
-  )
+  ) 
 heatmapdat <- heatmapdat |>
   mutate(
     Region = factor( Region, levels = c("South", "Midwest", "West", "Northeast"))
@@ -487,7 +466,7 @@ ggplot(heatmapdat,
   ) +
   scale_fill_gradient(low = "lightyellow", high = "darkred", na.value = "grey80") +
   labs(
-    title = "State-Year Mortality Rate Heatmap by Region",
+    title = "State-Year Mortality Rate Heatmap",
     x = "Year", fill = "Mortality Rate",
     caption = "Grey cells represent missing observations."
   ) +
@@ -501,6 +480,14 @@ ggplot(heatmapdat,
     legend.position = "right"
   )
 ```
+
+In the heatmap above, x-axis is years, the temporal trend, while y-axis is state, the spatial trend (where states are partially orderly by region as labeled in the y-axis on right-side). Each cell represents the mortality rate of a specific state in a given year.
+
+Consistent with all previous temporal spatial analysis, South generally shows higher mortality rates across the observed years, particularly in the District of Columbia, Mississippi, Louisiana, and Alabama, while most states in the Northeast maintain relatively low mortality rates over time, and Northeast contains most missing values. These patterns indicates that geographical disparities in homicide mortality rates are relatively general, that is, such patterns are not limited to specific years.
+
+In terms of temporal patterns, many states across different regions started an increase in mortality rates around 2020 or 2021, followed by a decline in the following years. However, the magnitude and duration of these changes vary across states. For example, Mississippi and New Mexico both experienced a noticeable increase in mortality rates in 2021. However, Mississippi started dropping right after, while New Mexico maintained relatively elevated mortality rates in recent years.
+
+This heatmap can also show within-region variability. For example, Pennsylvania seems to have relatively high mortality rates compared to other states in the Northeast, particularly during 2020–2023. It's comparable to, and even exceeds, those of some states in the Midwest and West, indicating that states within the same region could have various patterns.
 
 #### Interactive Spatiotemporal Plot
 
@@ -593,8 +580,7 @@ for (yr in years) {
         "<br>Median: ", round(median, 2),
         "<br>IQR: ", round(IQR, 2),
         "<br>Min: ", round(min, 2),
-        "<br>Max: ", round(max, 2),
-        "<br>Available Years: ", n_years
+        "<br>Max: ", round(max, 2)
       )
     )
 }
@@ -615,3 +601,51 @@ m <- m %>%
 
 m
 ```
+
+This interactive proportional circle map allows audiences to further explore the spatial and temporal patterns of homicide mortality rates. Users can select a specific year using the year selection panel in the upper-right corner. Both larger circles and darker colors indicate higher mortality rates.
+
+By clicking on a circle, users can access more detailed information about the selected state, including its geographic region, year selected, annual mortality rate, change from the previous year (if available), and historical summary statistics (mean, SD, median, IQR, min, and max) across available years. Users can also zoom in and out or move around the map to explore specific geographic areas.
+
+## Limitations
+
+#### Independence of Observations
+
+Observations in this dataset are not independent, as the summary table shows, this dataset is constructed from 12 years of records of 51 states repeated. While this is less of a concern for descriptive statistics and data visualizations, statistical testing and CI estimation would need to carefully deal with such dependence. This is also the reason mean $\pm$ SD was used to describe variability.
+
+#### Missingness
+
+Although only 4.58% of the observations had missing values in Death.Rate, missingness was concentrated in certain states and was probably due to low death counts. Excluding these observations could introduce bias and affect comparisons across states. Also, there's a gap between 2005 and 2014 (2006–2013 data missing). The connected lines in the temporal visualization should not represent the actual mortality trends during this period.
+
+#### Outliers Detection from Boxplot
+
+Since none of the mortality rates are negative, and the calculated lower bound of the IQR-based outlier detection formula is negative, no lower-tail outliers were identified in this analysis. However, several observations had mortality rates of zero, which may still be outliers intuitively.
+
+#### Limited Covariates，Lack of Confounders
+
+The dataset contains limited information beyond mortality rates, death counts, years, and geographic locations. Potential confounding factors, such as demographic and socioeconomic characteristics, were not adjusted for.
+
+## Conclusion
+
+Overall, the U.S. homicide mortality rates across all observed records showed a right-skewed distribution with substantial variability and a mean of 6.72 per 100,000 population.
+
+From temporal patterns, both mortality rates and their variability across states increased noticeably around 2020–2021, lasted about 2 years, and were then followed by a general decreasing trend toward 2024. From spatial patterns, South had the highest mortality rates and variability, while Northeast had the lowest. However, noticeable differences also existed among states within the same region.
+
+The spatiotemporal analysis further showed that these geographic disparities were relatively persistent across the observed years. While many states experienced similar temporal trends, the magnitude and duration of these changes varied across states.
+
+In conclusion, these findings highlight the importance of considering both spatial and temporal dimensions when exploring homicide mortality patterns. The final interactive map integrates information from the previous analyses into a single direct visualization.
+
+## References
+
+\[1\] Dollar, Nathan T et al. “The persistent southern disadvantage in US early life mortality, 1965-2014.” *Demographic research* vol. 42 (2020): 343-382. doi:10.4054/demres.2020.42.11
+
+\[2\] Degli Esposti, Michelle et al. “The Recent Rise in Homicide: An Analysis of Weekly Mortality Data, United States, 2018-2022.” *Epidemiology (Cambridge, Mass.)* vol. 36,2 (2025): 174-182. doi:10.1097/EDE.0000000000001815
+
+\[3\] Rees CA, Monuteaux MC, Steidley I, et al. Trends and Disparities in Firearm Fatalities in the United States, 1990-2021. JAMA Netw Open. 2022;5(11):e2244221. doi:10.1001/jamanetworkopen.2022.44221
+
+## AI Clarification
+
+AI model, ChatGPT -instant, was mainly used to assist with the following three aspects of this analysis:
+
+1.  Interactive visualization: Based on the bonus question from BST 260 Problem Set 3, AI helped me extend the interactive proportional circle map by adding a year-selection panel, adjusting circle sizes, and displaying more detailed state-specific information. I also learned how to use lag() to calculate changes in mortality rates from the previous year while accounting for gaps between years.
+2.  Visualization improvement: AI helped me optimized several visualizations, including adding mean and median reference lines to histograms, organizing heatmap panels by geographic region in a specified order by manually setting "levels" to regions, and adjusting legends and fill colors. I also learned how to use geom_ribbon() to visualize variability using mean ± SD in the temporal analysis.
+3.  Data preparation for spatiotemporal analysis: AI taught me how to complete() should be used to restore missing state-year combinations as NA values, allowing missing observations to be explicitly displayed in the heatmap.

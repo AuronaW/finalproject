@@ -1,22 +1,18 @@
 ---
-title: "vignette1NHANES"
+title: "How are metabolic (BMI and blood pressure) and lifestyle factors (Physical activity) are associated with diabetes prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics (age, gender, race and poverty) ?"
 author: "Zile Wang"
 format:
   html:
     code-fold: true
 ---
 
-## Abstract 
+## Abstract
 
 Diabetes is a common chronic health condition associated with various biological, physiological, and socioeconomic factors. This analysis aims to investigate the associations of BMI, systolic blood pressure, and physical activity with diabetes using NHANES data. Descriptive analysis and logistic regression models were used to explore and examine the associations while adjusting for demographic and socioeconomic characteristics. Among the three primary exposures, BMI showed the clearest positive association with diabetes after adjustment. Systolic blood pressure and physical activity showed positive and negative estimated associations, respectively, but neither was statistically significant conditioned on the picked covariate values.
 
 ## Introduction
 
 Diabetes is always a major public health concern associated with various metabolic and lifestyle factors. BMI, blood pressure, and physical activity are commonly studied in relation to diabetes, but their associations may be concluded differently depending on demographic and socioeconomic characteristics. This study uses NHANES data to investigate the associations of BMI, systolic blood pressure, and physical activity with diabetes, and to explore how these associations change after adjusting for age, gender, race, and income-to-poverty ratio.
-
-## Research Question
-
-How are **metabolic** (BMI and blood pressure) and **lifestyle** factors (Physical activity) are associated with **diabetes** prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics (age, gender, race and poverty) ?
 
 ## Data & Pre-processing
 
@@ -39,6 +35,7 @@ library(gtsummary)
 library(NHANES)
 data("NHANES", package = "NHANES")
 dim(NHANES)
+# head(NHANES)
 ```
 
 This analysis uses the NHANES dataset obtained from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey. during the 2009-2010 and 2011-20.12 survey cycles. The dataset contains a total of 10000 observations and 77 variables, covering a wide range of demographic, socioeconomic, and health-related characteristics.

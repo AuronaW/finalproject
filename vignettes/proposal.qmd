@@ -102,3 +102,11 @@ Missing data will be excluded before analyzing.
 ### Potential Confounders:
 
 None in this analysis problem.
+
+### References
+
+\[1\] Dollar, Nathan T et al. “The persistent southern disadvantage in US early life mortality, 1965-2014.” *Demographic research* vol. 42 (2020): 343-382. doi:10.4054/demres.2020.42.11
+
+\[2\] Degli Esposti, Michelle et al. “The Recent Rise in Homicide: An Analysis of Weekly Mortality Data, United States, 2018-2022.” *Epidemiology (Cambridge, Mass.)* vol. 36,2 (2025): 174-182. doi:10.1097/EDE.0000000000001815
+
+\[3\] Rees CA, Monuteaux MC, Steidley I, et al. Trends and Disparities in Firearm Fatalities in the United States, 1990-2021. JAMA Netw Open. 2022;5(11):e2244221. doi:10.1001/jamanetworkopen.2022.44221
