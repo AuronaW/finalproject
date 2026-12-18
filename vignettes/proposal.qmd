@@ -55,6 +55,14 @@ Only 1% data are missing in this outcome variable, will be excluded.
 
 - These variables are selected before modeling because demographic and socioeconomic characteristics may be related to both metabolic and lifestyle factors and diabetes prevalence, thus being "accounted for" in the model.
 
+### References
+
+\[1\] Hayes, Charlotte, and Andrea Kriska. “Role of physical activity in diabetes management and prevention.” *Journal of the American Dietetic Association* vol. 108,4 Suppl 1 (2008): S19-23. doi:10.1016/j.jada.2008.01.016
+
+\[2\] Earl S. Ford, David F. Williamson, Simin Liu, Weight Change and Diabetes Incidence: Findings from a National Cohort of US Adults, *American Journal of Epidemiology*, Volume 146, Issue 3, 1 August 1997, Pages 214–222. doi.org/10.1093/oxfordjournals.aje.a009256
+
+\[3\] Stock, S A K et al. “Diabetes--prevalence and cost of illness in Germany: a study evaluating data from the statutory health insurance in Germany.” *Diabetic medicine : a journal of the British Diabetic Association* vol. 23,3 (2006): 299-305. doi:10.1111/j.1464-5491.2005.01779.x
+
 ## Vignette 2: CDC Homicide Mortality Data
 
 ```{r}

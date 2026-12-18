@@ -6,13 +6,23 @@ format:
     code-fold: true
 ---
 
+## Abstract 
+
+Diabetes is a common chronic health condition associated with various biological, physiological, and socioeconomic factors. This analysis aims to investigate the associations of BMI, systolic blood pressure, and physical activity with diabetes using NHANES data. Descriptive analysis and logistic regression models were used to explore and examine the associations while adjusting for demographic and socioeconomic characteristics. Among the three primary exposures, BMI showed the clearest positive association with diabetes after adjustment. Systolic blood pressure and physical activity showed positive and negative estimated associations, respectively, but neither was statistically significant conditioned on the picked covariate values.
+
+## Introduction
+
+Diabetes is always a major public health concern associated with various metabolic and lifestyle factors. BMI, blood pressure, and physical activity are commonly studied in relation to diabetes, but their associations may be concluded differently depending on demographic and socioeconomic characteristics. This study uses NHANES data to investigate the associations of BMI, systolic blood pressure, and physical activity with diabetes, and to explore how these associations change after adjusting for age, gender, race, and income-to-poverty ratio.
+
 ## Research Question
 
-Which **metabolic** (like BMI and blood pressure) and **lifestyle** factors (like Physical activity) are associated with **diabetes** prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics (like age, gender, race and poverty) ?
+How are **metabolic** (BMI and blood pressure) and **lifestyle** factors (Physical activity) are associated with **diabetes** prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics (age, gender, race and poverty) ?
 
 ## Data & Pre-processing
 
 ```{r}
+#| message: false
+#| warning: false
 library(dplyr)
 library(tidyr)
 library(ggplot2)
@@ -20,16 +30,20 @@ library(broom)
 library(patchwork)
 library(car)
 library(pROC)
+library(gtsummary)
 ```
+
+#### Data Source & Study Population
 
 ```{r}
 library(NHANES)
 data("NHANES", package = "NHANES")
 dim(NHANES)
-head(NHANES)
 ```
 
-This analysis uses the NHANES dataset obtained from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey. during the 2009-2010 and 2011-20.12 survey cycles. The dataset contains a total of 10000 observations and 77 variables.
+This analysis uses the NHANES dataset obtained from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey. during the 2009-2010 and 2011-20.12 survey cycles. The dataset contains a total of 10000 observations and 77 variables, covering a wide range of demographic, socioeconomic, and health-related characteristics.
+
+The unit of analysis is an individual (self-reported) survey participant. This study focuses on adults aged 19 years and older in U.S..
 
 #### Data Filtering and Variable Selection
 
@@ -45,19 +59,32 @@ datselect <- NHANES |>
 dim(datselect)
 ```
 
-#### Date Summaries and Checking Missingness
+The original dataset was restricted to adults aged 19 years and older, and 10 variables relevant to the research question were selected. After filtering, the dataset contains 7,372 observations, and 10 variables as listed below:
+
+- Diabetes status (self-reported diagnosis) is the binary outcome of interest.
+
+- BMI (body mass index ($kg/m^2$)), BPSysAve (average systolic blood pressure (mmHg)), and PhysActive (binary physical activity) are selected as the primary exposures.
+
+- Age (in years), Gender (sex at birth), Race1 (race/ethnicity), and Poverty (the income-to-poverty ratio) are demographic and socioeconomic characteristics included as adjustment covariates to account for potential confounding.
+
+- Participant ID and SurveyYr (survey year) are retained for identification and survey cycle information.
+
+#### Checking Missingness
 
 ```{r}
-datselect |>
-  select(BMI, BPSysAve, Age, Poverty) |>
-  summary()
-table(datselect$Diabetes, useNA = "ifany")
-table(datselect$PhysActive, useNA = "ifany")
-table(datselect$Gender, useNA = "ifany")
-table(datselect$Race1, useNA = "ifany")
+missingness <- data.frame(
+  Variable = names(datselect),
+  Missing = colSums(is.na(datselect)),
+  Percentage = round(colMeans(is.na(datselect)) * 100, 2),
+  row.names = NULL
+)
+knitr::kable(missingness,
+             col.names = c("Variable", "Missing Count", "Missing (%)"))
 ```
 
-#### Finalized Dataset 
+Among the 7372 observations, 2 missingness in outcome Diabetes (0.03%), which did not affect much. And missing values were observed in BMI (65, 0.88%), in BPSysAve (272, 3.69%), and in Poverty (551, 7.74%).
+
+#### Finalized Analytical Dataset
 
 ```{r}
 dat <- datselect |>
@@ -65,7 +92,9 @@ dat <- datselect |>
 dim(dat)
 ```
 
-## Descriptive Statistics
+A complete case analysis was applied in this study. A total of 837 observations (11.35%) were dropped, the finalized dataset has 6535 observations and the 10 selected variables.
+
+## Descriptive Statistics & EDA
 
 #### Outcome Variable: Diabetes
 
@@ -74,40 +103,11 @@ table(dat$Diabetes)
 prop.table(table(dat$Diabetes))
 ```
 
-#### Continuous Covariates: BMI, BPSysAve, Age, Poverty
-
-```{r}
-dat |>
-  group_by(Diabetes) |>
-  summarize(
-    n = n(),
-    across(
-      c(BMI, BPSysAve, Age, Poverty),
-      list(
-        mean = mean,
-        sd = sd,
-        median = median,
-        IQR = IQR
-      )
-    )
-  )
-```
-
-#### Categorical Covariates: PhysActive, Gender, Race1
-
-```{r}
-prop.table(table(dat$PhysActive, dat$Diabetes), margin = 2)
-prop.table(table(dat$Gender, dat$Diabetes), margin = 2)
-prop.table(table(dat$Race1, dat$Diabetes), margin = 2)
-```
+Among the 6535 observations, 659 (10.08%) are reported having diabetes and 5876 (89.92%) did not have. According to these sample, the overall diabetes prevalence is about 10.08%.
 
 #### Summary Table
 
-AI used here:
-
 ```{r}
-library(gtsummary)
-
 table1 <- dat |>
   select(
     Diabetes,
@@ -139,16 +139,60 @@ table1 <- dat |>
 table1
 ```
 
-## EDA
+The above table summarized the selected metabolic, lifestyle, demographic and socioeconomic characteristics of the sample data, stratified by diabetes status. Continuous variables are summarized by means and standard deviations, except for the income-to-poverty ratio, which is summarized using the median and IQR due to the significant skewness of poverty data. Categorical variables are summarized using frequencies and proportions.
 
-#### Histograms 
+It is observed that the group with diabetes generally have a higher mean BMI (32.75 vs. 28.31 $kg/m^2$), higher mean systolic blood pressure (128.19 vs. 119.94 mmHg), older mean age (60 vs. 45 years old), and a lower median income-to-poverty ratio (2.27 vs. 3.03), compared with those without diabetes. We could depict a general different between the two outcome groups from the continuous variables.
 
--- for Continuous Covariates: BMI, BPSysAve, Age, Poverty
+The proportion of physically active group is considerably lower in the diabetes group than in the diabetes-free group (37.18% vs. 55.79%). The composition of gender is similar in both groups. Differences in racial and ethnic composition are observed between the two groups, particularly among White and Black categories.
+
+Generally, higher BMI, higher systolic blood pressure, lower physical activity, older age and lower income-to-poverty ratio are observed in the diabetes group. These descriptive findings provide an intuitive sense of potential associations, need to be explored and tested further.
+
+#### Group-specific Prevalence
+
+-- for Categorical Covariates: PhysActive, Gender, Race1
 
 ```{r}
+prevalence <- function(data, covariate) {
+  data |>
+    group_by({{ covariate }}) |>
+    summarize(
+      n = n(),
+      cases = sum(Diabetes == "Yes"),
+      prevalence = mean(Diabetes == "Yes"),
+      .groups = "drop"
+    )
+}
+prev_table <- bind_rows(
+  prevalence(dat, PhysActive) |>
+    rename(Group = PhysActive) |>
+    mutate(Covariate = "Physical activity"),
+  
+  prevalence(dat, Gender) |>
+    rename(Group = Gender) |>
+    mutate(Covariate = "Gender"),
+  
+  prevalence(dat, Race1) |>
+    rename(Group = Race1) |>
+    mutate(Covariate = "Race/Ethnicity")
+) |>
+  select(Covariate, Group, n, cases, prevalence) |>
+  mutate(prevalence = round(prevalence * 100, 2))
+
+knitr::kable(prev_table,
+             col.names = c("Covariate", "Group", "N",
+                           "Diabetes Cases", "Prevalence (%)"))
+```
+
+The aboved table summarized the diabetes prevalence in each level of categorical variables. The prevalence is higher in the physically inactive group than active ones; slightly higher in males than females; relatively highest in the Black group compared to all other races.
+
+#### Histograms
+
+```{r}
+#| message: false
+#| warning: false
 histograms <- function (data, covariate) {
   ggplot(data, aes(x = {{covariate}} )) +
-    geom_histogram(fill = "pink") + 
+    geom_histogram(fill = "pink",  color = "black") + 
     labs(y = "Frequency") +
     theme_minimal()
 }
@@ -164,11 +208,13 @@ p4 <- histograms(dat, Poverty)
 (p1 + p2) / (p3 + p4)
 ```
 
-Boxplots
+From the histograms, both BMI is right-skewed; BPSysAve is approximately normallt distributed; Age is relatively uniformly distributed across young and mid-age, with fewer observations among the older group; and a lot extrete observations are concertrated at age = 40, age = 80 and Poverty = 5 (the upper limits).
 
--- for Continuous Covariates: BMI, BPSysAve, Age, Poverty by Diabetes
+#### Boxplots
 
 ```{r}
+#| message: false
+#| warning: false
 boxplots <- function(data, covariate, ylab) {
   ggplot(data, aes(x = Diabetes, y = {{ covariate }}, fill = Diabetes)) +
     geom_boxplot() +
@@ -187,28 +233,7 @@ p8 <- boxplots(dat, Poverty, "Poverty")
 (p5 + p6) / (p7 + p8)
 ```
 
-#### Group-specific Prevalence 
-
--- for Categorical Covariates: PhysActive, Gender, Race1
-
-```{r}
-prevalence <- function(data, covariate) {
-  data |>
-    group_by({{ covariate }}) |>
-    summarize(
-      n = n(),
-      cases = sum(Diabetes == "Yes"),
-      prevalence = mean(Diabetes == "Yes"),
-      .groups = "drop"
-    )
-}
-# PhysActive
-prevalence(dat, PhysActive)
-# Gender
-prevalence(dat, Gender)
-# Race1
-prevalence(dat, Race1)
-```
+From the boxplots, the patterns agreed with the previous descriptive statistics.
 
 #### Correlation Matrix
 
@@ -219,7 +244,13 @@ correlation <- dat |>
 round(correlation, 4)
 ```
 
+The correlation matrix shows overall weak linear correlations between the four continuous covariates. Only the correlation between age and average systolic blood pressure is 0.4128, indicating a moderately positive association. Thus suggesting a possible confounding effect of age on relationship between Diabetes and BPSysAve.
+
 ## Logistic Regression Modeling
+
+The following is a series of logistic regression modeling: $$logit(p_i) = \beta_0 + \beta_1X_{i1} + ... + \beta_pX_{ip} \qquad \text{for  i = 1, ... ,6535}$$
+
+attempting to find the subset of predictors X to best model the relationship between diabetes status and the exposure covariates.
 
 #### Exposure-Only model
 
@@ -230,6 +261,22 @@ mod1 <- glm(
 )
 summary(mod1)
 ```
+
+$$
+logit(\hat{p}_i) = -6.988209 + 0.074231X_{i1} + 0.022672X_{i2} -0.553633X_{i3}
+$$
+
+for i=1,...,6535, where $X_{i1}$ is the BMI ($kg/m^2$), $X_{i2}$ is the BPSysAve (average systolic blood pressure (mmHg)), and $X_{i3}$ is the PhysActive (binary physical activity).
+
+All 3 exposures are statistically significantly assiciated with the outcome Diabetes:
+
+**BMI** ($\hat{\beta}_1$ = 0.074231, p \< 0.001): Each one $kg/m^2$ increase in BMI was associated with approximately 7.7% higher odds of diabetes (OR = $e^{0.074231}$ = 1.077), on average, holding all other covariates constant, according to these sample data.
+
+**BPSysAve** ($\hat{\beta}_2$ = 0.022672, p \< 0.001): Each one mmHg increase in average systolic blood pressure was associated with approximately 2.3% higher odds of diabetes (OR = $e^{0.022672}$ = 1.023), on average, holding all other covariates constant, according to these sample data.
+
+**PhysActive** ($\hat{\beta}_3$ = -0.553633, p \< 0.001): The odds of diabetes among physically acitive group was about 0.5749 times the odds of diabetes among physically inacitive group (OR = $e^{-0.553633}$ = 0.5749), on average, holding all other covariates constant, according to these sample data.
+
+These findings are consistent with the patterns observed in the descriptive analysis and EDA. Next, Age, gender, Race1, and Poverty were included into the model to explore potential confounding effect.
 
 #### Adjusted-with-Demographic&Socioeconomic model
 
@@ -242,16 +289,26 @@ mod2 <- glm(
 summary(mod2)
 ```
 
+After adjustment, the positive association between BMI and diabetes remained statistically significant and became stronger ($\hat{\beta}_1$ = 0.095509, p \< 0.001): Each one $kg/m^2$ increase in BMI was associated with approximately 10.02% higher odds of diabetes (OR = $e^{0.095509}$ = 1.1002), on average, holding all other covariates constant, according to these sample data. However, BPSysAve and PhyActive became statistically insignificant.
+
+All coefficients of the four confounders are statistically significantly different from 0, suggesting that these demographic and socioeconomic factors may somehow account for the association observed in the exposure-only model.
+
 #### Quadratic model
 
 ```{r}
 mod3 <- glm(
   Diabetes ~ BMI + I(BMI^2) + BPSysAve + I(BPSysAve^2) + 
-    PhysActive + Age + Gender + Race1 + Poverty,
+    PhysActive + Age + I(Age^2) + Gender + Race1 + Poverty + I(Poverty^2),
   data = dat, family = binomial()
 )
 summary(mod3)
 ```
+
+Quadratic terms for all continuous variables are added into the model.
+
+Among the four, only the coefficient for $Age^2$ was statistically significant (p \< 0.001). The positive coefficient for age and the negative coefficient for $Age^2$ indicate that the positive association between age and diabetes gradually weakened with increasing age.
+
+In addition, the AIC decreased substantially to 3409, showing an improvement in model fit, so the $Age^2$ term is kept in following models.
 
 #### Pairwise-Interaction model
 
@@ -260,15 +317,17 @@ mod4 <- glm(
   Diabetes ~ (
     BMI + BPSysAve + PhysActive + 
       Age + Gender + Race1 + Poverty
-  )^2,
+  )^2 +  I(Age^2),
   data = dat, family = binomial()
 )
-summary(mod4)
+# summary(mod4)
 ```
 
-#### Constrained-Backward Selection 
+This model is fitted including all pairwise-interacted terms to explore potential effect modification among the selected covariates. Only used as the starting point in the following backward model selection procedure.
 
--- all exposure and confounders kept in model
+#### Constrained-Backward Selection
+
+-- restricted with all exposure and confounders kept in model
 
 ```{r}
 mod_selected <- step(
@@ -280,18 +339,82 @@ mod_selected <- step(
 summary(mod_selected)
 ```
 
+The backward selection procedure retained 6 interaction terms: BMI:BPSysAve, BMI:Poverty, BPSysAve:Race1, BPSysAve:Poverty, PhysActive:Race1, and Age:Race1.
+
+The resulting model achieved an AIC of 3378.6, indicating improved model fitting. Moreover, since the p-value for BMI:Poverty term is 0.09471, for PhysActive:Race1Other is 0.0509, considering model parsimony, they were removed from the final model.
+
 #### Final-Selected model
 
 ```{r}
 modFinal <- glm(
   Diabetes ~ BMI + BPSysAve + PhysActive +
-    Age + Gender + Race1 + Poverty +
-    BMI:BPSysAve + BMI:Poverty + BPSysAve:Age + 
-    PhysActive:Race1 + Age:Race1, 
+    Age +  I(Age^2) + Gender + Race1 + Poverty +
+    BMI:BPSysAve + BPSysAve:Race1 + BPSysAve:Poverty + Age:Race1, 
   data = dat, family = binomial()
 )
 summary(modFinal)
 ```
+
+$$
+\begin{aligned}
+\operatorname{logit}(p_i)
+&= \beta_0 + \beta_1 BMI_i + \beta_2 BPSysAve_i \\
+&\quad + \beta_3 PsyActive_i + \beta_4 Age_i + \beta_5 Age_i^2 \\
+&\quad + \beta_6 Gender_i + \boldsymbol{\beta}_7^\top Race_i + \beta_8 Poverty_i \\
+&\quad + \beta_9 BMI_i * BPSysAve_i \\
+&\quad + \boldsymbol{\beta}_{10}^\top Race_i * BPSysAve_i \\
+&\quad + \beta_{11} Poverty_i * BPSysAve_i \\
+&\quad + \boldsymbol{\beta}_{12}^\top Race_i * Age_i \\\\
+&\quad \text{for i=1,...,6535.}
+\end{aligned}
+$$
+
+Since the final model include interaction terms, conditional estimated odds ratios and corresponding 95% CIs are presented, calculated by holding all other covariates constant.
+
+In the following summary table, for BMI, per $kg/m^2$ increase conditioned on blood pressure of 120 mmHg is estimated; for BPSysAve, per mmHg increase conditioned on BMI=28$kg/m^2$, Poverty=3, Race=White is estimated. (The values conditioned on were picked from the mean or median.)
+
+```{r}
+b <- coef(modFinal)
+V <- vcov(modFinal)
+# Function to calculate adjusted OR and 95% CI
+getOR <- function(L) {
+  estimate <- sum(L * b)
+  se <- sqrt(as.numeric(t(L) %*% V %*% L))
+  c(
+    OR = exp(estimate),
+    Lower95 = exp(estimate - 1.96 * se),
+    Upper95 = exp(estimate + 1.96 * se)
+  )
+}
+# BMI: per-unit increase, at BP = 120
+L1 <- setNames(rep(0, length(b)), names(b))
+L1["BMI"] <- 1
+L1["BMI:BPSysAve"] <- 1 * 120
+# Systolic BP: per-unit increase
+# at BMI = 28, Poverty = 3, Race = White
+L2 <- setNames(rep(0, length(b)), names(b))
+L2["BPSysAve"] <- 1
+L2["BMI:BPSysAve"] <- 1 * 28
+L2["BPSysAve:Poverty"] <- 1  * 3
+L2["BPSysAve:Race1White"] <- 1 
+# Physical activity: Yes vs. No
+L3 <- setNames(rep(0, length(b)), names(b))
+L3["PhysActiveYes"] <- 1
+
+# Summary table
+ORtable <- rbind(
+  "BMI" = getOR(L1),
+  "Systolic BP" = getOR(L2),
+  "Physical Activity" = getOR(L3)
+)
+knitr::kable(round(ORtable, 3))
+```
+
+**BMI**: At a systolic blood pressure of 120 mmHg, each 1$kg/m^2$ increase in BMI was associated with 10.8% higher odds of diabetes (OR = 1.108, 95% CI: (1.092, 1.123)), on average, holding all other covariates constant, according to these sample data. This association was statistically significant since the 95% CI does not include 1.
+
+**BPSysAve**: Among White individuals with a BMI of 28$kg/m^2$and an income-to-poverty ratio of 3, each 1 mmHg increase in average systolic blood pressure was associated with 0.6% higher odds of diabetes (OR = 1.006, 95% CI: (0.999, 1.012)), on average, holding all other covariates constant, according to these sample data. However, this association was not statistically significant since the 95% CI includes 1.
+
+**PhysActive**: Physically active individuals had 12.4% lower estimated odds of diabetes compared to physically inactive individuals (OR = 0.876, 95% CI: (0.726, 1.058)), on average, holding all other covariates constant, according to these sample data. However, this association was not statistically significant since the 95% CI includes 1.
 
 ## Model Diagnostic
 
@@ -303,23 +426,15 @@ modNull <- glm(Diabetes ~ 1, data = dat, family = binomial())
 anova(modNull, modFinal, test = "Chisq")
 ```
 
-#### Multi-collinearity
+A likelihood ratio test was conducted to compare the final model with the intercept-only model. The residual deviance decreased from 4273.0 to 3341.4, with a 21 degrees of freedom (p \< 0.001). The result suggests that overall the final model fitted the observed data quite well.
+
+#### Multicollinearity
 
 ```{r}
 vif(mod2)
 ```
 
-#### Influential Observations - Deviance Residuals
-
-```{r}
-plot( fitted(modFinal),
-  residuals(modFinal, type = "deviance"),
-  xlab = "Fitted Probability", ylab = "Deviance Residuals",
-  main = "Deviance Residuals vs Fitted Values",
-  pch = 16, cex = 0.5
-)
-abline(h = 0, col = "red", lty = 2)
-```
+All adjusted GVIF values were close to 1, raised no concerns on multicollinearity.
 
 #### Influential Observations - Cook's Distance
 
@@ -328,16 +443,17 @@ cook <- cooks.distance(modFinal)
 plot( cook, type = "h",
   xlab = "Observation Index", ylab = "Cook's Distance", 
   main = "Cook's Distance"
-)
+) 
 abline(h = 4 / nrow(dat), col = "red", lty = 2)
 ```
+
+Cook's distance was presented to identify potentially influential observations in the final model. Although some observations exceeded the reference threshold of 4/n, most values were close to zero. Thus, all observations were retained in the final analysis.
 
 #### ROC / AUC
 
 ```{r}
 # predicted probability
 dat$predProb <- predict(modFinal, type = "response")
-summary(dat$predProb)
 # ROC / AUC
 rocFinal <- roc(
   response = dat$Diabetes,
@@ -351,16 +467,51 @@ plot( rocFinal,
 auc(rocFinal)
 ```
 
-Independence of Observations
+The model achieved an AUC of 0.833, meaning the model has approximately an 83.3% probability of assigning a higher predicted probability of diabetes to a randomly selected positive observation than to a randomly selected negative observation, thus indicating quite good discrimination.
+
+## Limitations
+
+#### Complete Case Analysis
+
+In this study, missingness was handled through complete case analysis (they were dropped). Although this simplifies the analytical process, excluding observations with missing values could introduce selection bias if the excluded observations differ systematically from those retained.
+
+#### Independence of Observations
 
 ```{r}
-nrow(dat)
 length(unique(dat$ID))
-
 # repeated participant IDs
 sum(duplicated(dat$ID))
 mean(duplicated(dat$ID))
-
-# frequency of  appearances
-table(table(dat$ID))
 ```
+
+The dataset contains a total of 6,535 observations but only 4,169 unique participant IDs, about 36.21% IDs were repeated, meaning some participants appear multiple times in the survey cycles. Thus, data collected from the same participant may be correlated, potentially violating the independence assumption of logistic regression and affecting the precision of estimates, SE, confidence intervals, and statistical inference. However, we assumed in this dataset from R package, independence of observations is valid since the NHANES data are adjusted with weight.
+
+#### Potential Multicollinearity in Final Model
+
+Multicollinearity (the GVIF table) was assessed for the adjusted main-effects model (mod2), since inclusion of quadratic and interaction terms in the final model may introduce additional multicollinearity. This may affect the precision of individual coefficient estimates.
+
+#### Overestimated Predictive Performance
+
+Since no train/test date splited in this study, the ROC curve and AUC were obtained using the same dataset used for model fitting and selection, the optimal result of AUC = 0.833 may not reflect the validated predictive performance on unseen data. This estimation could be overestimated, it should be validated on independent data.
+
+## Conclusion
+
+Overall, among the three primary exposures, BMI showed the clearest positive association with diabetes after adjusting for demographic and socioeconomic characteristics. Systolic blood pressure and physical activity showed positive and negative estimated associations, respectively, but neither was statistically significant under the specified comparisons. However, these associations were concluded at the picked covariate values conditioned on, thus lack of generalizability. The identified interactions also suggest that some associations may vary across individuals with different characteristics. These findings provide a better understanding of how factors associated with diabetes status and prevalence, although causal relationships cannot be inferred.
+
+## References
+
+\[1\] Hayes, Charlotte, and Andrea Kriska. “Role of physical activity in diabetes management and prevention.” *Journal of the American Dietetic Association* vol. 108,4 Suppl 1 (2008): S19-23. doi:10.1016/j.jada.2008.01.016
+
+\[2\] Earl S. Ford, David F. Williamson, Simin Liu, Weight Change and Diabetes Incidence: Findings from a National Cohort of US Adults, *American Journal of Epidemiology*, Volume 146, Issue 3, 1 August 1997, Pages 214–222. doi.org/10.1093/oxfordjournals.aje.a009256
+
+\[3\] Stock, S A K et al. “Diabetes--prevalence and cost of illness in Germany: a study evaluating data from the statutory health insurance in Germany.” *Diabetic medicine : a journal of the British Diabetic Association* vol. 23,3 (2006): 299-305. doi:10.1111/j.1464-5491.2005.01779.x
+
+## AI Clarification
+
+AI model, ChatGPT -instant, was mainly used to assist with the following three aspects of this analysis:
+
+1.  Summary tables: AI taught and helped me combine separate descriptive statistics tables into more organized and formal summary tables. I learned how to present sample characteristics and group-specific statistics more efficiently for comparison and presentation, in R using the gtsummary package.
+
+2.  Conditional odds ratios and corresponding confidence intervals: I was aware that conditional ORs should be reported in this final model, AI taught me calculate conditional ORs and corresponding CIs and organize those into a nice table. I learned how to account for interaction terms using linear combinations of coefficients and the variance-covariance matrix, especially in R.
+
+3.  Constrained backward selection: AI taught and helped me implement backward model selection while retaining all primary exposures and adjustment covariates. I learned how to specify the lower and upper model scope in step() to control which terms could be removed during model selection.

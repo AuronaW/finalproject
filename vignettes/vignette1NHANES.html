@@ -77,6 +77,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="vignette1NHANES_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="vignette1NHANES_files/libs/bootstrap/bootstrap-917079515d91bccb85b543faf8aa8bb6.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 </head>
 
@@ -111,263 +140,180 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
+<section id="abstract" class="level2">
+<h2 class="anchored" data-anchor-id="abstract">Abstract</h2>
+<p>Diabetes is a common chronic health condition associated with various biological, physiological, and socioeconomic factors. This analysis aims to investigate the associations of BMI, systolic blood pressure, and physical activity with diabetes using NHANES data. Descriptive analysis and logistic regression models were used to explore and examine the associations while adjusting for demographic and socioeconomic characteristics. Among the three primary exposures, BMI showed the clearest positive association with diabetes after adjustment. Systolic blood pressure and physical activity showed positive and negative estimated associations, respectively, but neither was statistically significant conditioned on the picked covariate values.</p>
+</section>
+<section id="introduction" class="level2">
+<h2 class="anchored" data-anchor-id="introduction">Introduction</h2>
+<p>Diabetes is always a major public health concern associated with various metabolic and lifestyle factors. BMI, blood pressure, and physical activity are commonly studied in relation to diabetes, but their associations may be concluded differently depending on demographic and socioeconomic characteristics. This study uses NHANES data to investigate the associations of BMI, systolic blood pressure, and physical activity with diabetes, and to explore how these associations change after adjusting for age, gender, race, and income-to-poverty ratio.</p>
+</section>
 <section id="research-question" class="level2">
 <h2 class="anchored" data-anchor-id="research-question">Research Question</h2>
-<p>Which <strong>metabolic</strong> (like BMI and blood pressure) and <strong>lifestyle</strong> factors (like Physical activity) are associated with <strong>diabetes</strong> prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics (like age, gender, race and poverty) ?</p>
+<p>How are <strong>metabolic</strong> (BMI and blood pressure) and <strong>lifestyle</strong> factors (Physical activity) are associated with <strong>diabetes</strong> prevalence among U.S. adults aged 19 years and older, after adjusting for demographic and socioeconomic characteristics (age, gender, race and poverty) ?</p>
 </section>
 <section id="data-pre-processing" class="level2">
 <h2 class="anchored" data-anchor-id="data-pre-processing">Data &amp; Pre-processing</h2>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyr)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(broom)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(patchwork)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(car)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(pROC)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(gtsummary)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output cell-output-stderr">
-<pre><code>
-Attaching package: 'dplyr'</code></pre>
 </div>
-<div class="cell-output cell-output-stderr">
-<pre><code>The following objects are masked from 'package:stats':
-
-    filter, lag</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>The following objects are masked from 'package:base':
-
-    intersect, setdiff, setequal, union</code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyr)</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(broom)</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(patchwork)</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(car)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stderr">
-<pre><code>Loading required package: carData</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>
-Attaching package: 'car'</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>The following object is masked from 'package:dplyr':
-
-    recode</code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(pROC)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stderr">
-<pre><code>Type 'citation("pROC")' for a citation.</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>
-Attaching package: 'pROC'</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>The following objects are masked from 'package:stats':
-
-    cov, smooth, var</code></pre>
-</div>
-</div>
+<section id="data-source-study-population" class="level4">
+<h4 class="anchored" data-anchor-id="data-source-study-population">Data Source &amp; Study Population</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(NHANES)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(<span class="st">"NHANES"</span>, <span class="at">package =</span> <span class="st">"NHANES"</span>)</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(NHANES)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(NHANES)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(<span class="st">"NHANES"</span>, <span class="at">package =</span> <span class="st">"NHANES"</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(NHANES)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 10000    77</code></pre>
 </div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(NHANES)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>     ID SurveyYr    Sex SexOrientation Age AgeDecade AgeMonths Race1 Race3
-1 51624  2009_10   male   Heterosexual  34     30-39       409 White  &lt;NA&gt;
-2 51624  2009_10   male   Heterosexual  34     30-39       409 White  &lt;NA&gt;
-3 51624  2009_10   male   Heterosexual  34     30-39       409 White  &lt;NA&gt;
-4 51625  2009_10   male           &lt;NA&gt;   4       0-9        49 Other  &lt;NA&gt;
-5 51630  2009_10 female   Heterosexual  49     40-49       596 White  &lt;NA&gt;
-6 51638  2009_10   male           &lt;NA&gt;   9       0-9       115 White  &lt;NA&gt;
-     Education MaritalStatus    HHIncome HHIncomeMid Poverty HomeRooms HomeOwn
-1  High School       Married 25000-34999       30000    1.36         6     Own
-2  High School       Married 25000-34999       30000    1.36         6     Own
-3  High School       Married 25000-34999       30000    1.36         6     Own
-4         &lt;NA&gt;          &lt;NA&gt; 20000-24999       22500    1.07         9     Own
-5 Some College   LivePartner 35000-44999       40000    1.91         5    Rent
-6         &lt;NA&gt;          &lt;NA&gt; 75000-99999       87500    1.84         6    Rent
-        Work Weight Length HeadCirc Height   BMI BMICatUnder20yrs   BMI_WHO
-1 NotWorking   87.4     NA       NA  164.7 32.22             &lt;NA&gt; 30.0_plus
-2 NotWorking   87.4     NA       NA  164.7 32.22             &lt;NA&gt; 30.0_plus
-3 NotWorking   87.4     NA       NA  164.7 32.22             &lt;NA&gt; 30.0_plus
-4       &lt;NA&gt;   17.0     NA       NA  105.4 15.30             &lt;NA&gt; 12.0_18.5
-5 NotWorking   86.7     NA       NA  168.4 30.57             &lt;NA&gt; 30.0_plus
-6       &lt;NA&gt;   29.8     NA       NA  133.1 16.82             &lt;NA&gt; 12.0_18.5
-  Pulse BPSysAve BPDiaAve BPSys1 BPDia1 BPSys2 BPDia2 BPSys3 BPDia3
-1    70      113       85    114     88    114     88    112     82
-2    70      113       85    114     88    114     88    112     82
-3    70      113       85    114     88    114     88    112     82
-4    NA       NA       NA     NA     NA     NA     NA     NA     NA
-5    86      112       75    118     82    108     74    116     76
-6    82       86       47     84     50     84     50     88     44
-  Testosterone DirectChol TotChol UrineVol1 UrineFlow1 UrineVol2 UrineFlow2
-1           NA       1.29    3.49       352         NA        NA         NA
-2           NA       1.29    3.49       352         NA        NA         NA
-3           NA       1.29    3.49       352         NA        NA         NA
-4           NA         NA      NA        NA         NA        NA         NA
-5           NA       1.16    6.70        77      0.094        NA         NA
-6           NA       1.34    4.86       123      1.538        NA         NA
-  Diabetes DiabetesAge HealthGen DaysPhysHlthBad DaysMentHlthBad LittleInterest
-1       No          NA      Good               0              15           Most
-2       No          NA      Good               0              15           Most
-3       No          NA      Good               0              15           Most
-4       No          NA      &lt;NA&gt;              NA              NA           &lt;NA&gt;
-5       No          NA      Good               0              10        Several
-6       No          NA      &lt;NA&gt;              NA              NA           &lt;NA&gt;
-  Depressed nPregnancies nBabies Age1stBaby SleepHrsNight SleepTrouble
-1   Several           NA      NA         NA             4          Yes
-2   Several           NA      NA         NA             4          Yes
-3   Several           NA      NA         NA             4          Yes
-4      &lt;NA&gt;           NA      NA         NA            NA         &lt;NA&gt;
-5   Several            2       2         27             8          Yes
-6      &lt;NA&gt;           NA      NA         NA            NA         &lt;NA&gt;
-  PhysActive PhysActiveDays TVHrsDay CompHrsDay TVHrsDayChild CompHrsDayChild
-1         No             NA     &lt;NA&gt;       &lt;NA&gt;            NA              NA
-2         No             NA     &lt;NA&gt;       &lt;NA&gt;            NA              NA
-3         No             NA     &lt;NA&gt;       &lt;NA&gt;            NA              NA
-4       &lt;NA&gt;             NA     &lt;NA&gt;       &lt;NA&gt;             4               1
-5         No             NA     &lt;NA&gt;       &lt;NA&gt;            NA              NA
-6       &lt;NA&gt;             NA     &lt;NA&gt;       &lt;NA&gt;             5               0
-  Alcohol12PlusYr AlcoholDay AlcoholYear SmokeNow Smoke100 Smoke100n SmokeAge
-1             Yes         NA           0       No      Yes    Smoker       18
-2             Yes         NA           0       No      Yes    Smoker       18
-3             Yes         NA           0       No      Yes    Smoker       18
-4            &lt;NA&gt;         NA          NA     &lt;NA&gt;     &lt;NA&gt;      &lt;NA&gt;       NA
-5             Yes          2          20      Yes      Yes    Smoker       38
-6            &lt;NA&gt;         NA          NA     &lt;NA&gt;     &lt;NA&gt;      &lt;NA&gt;       NA
-  Marijuana AgeFirstMarij RegularMarij AgeRegMarij HardDrugs SexEver SexAge
-1       Yes            17           No          NA       Yes     Yes     16
-2       Yes            17           No          NA       Yes     Yes     16
-3       Yes            17           No          NA       Yes     Yes     16
-4      &lt;NA&gt;            NA         &lt;NA&gt;          NA      &lt;NA&gt;    &lt;NA&gt;     NA
-5       Yes            18           No          NA       Yes     Yes     12
-6      &lt;NA&gt;            NA         &lt;NA&gt;          NA      &lt;NA&gt;    &lt;NA&gt;     NA
-  SexNumPartnLife SexNumPartYear SameSex PregnantNow Gender
-1               8              1      No        &lt;NA&gt;   male
-2               8              1      No        &lt;NA&gt;   male
-3               8              1      No        &lt;NA&gt;   male
-4              NA             NA    &lt;NA&gt;        &lt;NA&gt;   male
-5              10              1     Yes        &lt;NA&gt; female
-6              NA             NA    &lt;NA&gt;        &lt;NA&gt;   male</code></pre>
 </div>
-</div>
-<p>This analysis uses the NHANES dataset obtained from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey. during the 2009-2010 and 2011-20.12 survey cycles. The dataset contains a total of 10000 observations and 77 variables.</p>
+<p>This analysis uses the NHANES dataset obtained from the NHANES R package, which contains data from the National Health and Nutrition Examination Survey. during the 2009-2010 and 2011-20.12 survey cycles. The dataset contains a total of 10000 observations and 77 variables, covering a wide range of demographic, socioeconomic, and health-related characteristics.</p>
+<p>The unit of analysis is an individual (self-reported) survey participant. This study focuses on adults aged 19 years and older in U.S..</p>
+</section>
 <section id="data-filtering-and-variable-selection" class="level4">
 <h4 class="anchored" data-anchor-id="data-filtering-and-variable-selection">Data Filtering and Variable Selection</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>datselect <span class="ot">&lt;-</span> NHANES <span class="sc">|&gt;</span></span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Age <span class="sc">&gt;=</span> <span class="dv">19</span>) <span class="sc">|&gt;</span></span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(</span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    ID, SurveyYr,</span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    Diabetes,</span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    BMI, BPSysAve, PhysActive,</span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    Age, Gender, Race1, Poverty</span>
-<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(datselect)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>datselect <span class="ot">&lt;-</span> NHANES <span class="sc">|&gt;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(Age <span class="sc">&gt;=</span> <span class="dv">19</span>) <span class="sc">|&gt;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    ID, SurveyYr,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    Diabetes,</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    BMI, BPSysAve, PhysActive,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    Age, Gender, Race1, Poverty</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(datselect)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 7372   10</code></pre>
 </div>
 </div>
+<p>The original dataset was restricted to adults aged 19 years and older, and 10 variables relevant to the research question were selected. After filtering, the dataset contains 7,372 observations, and 10 variables as listed below:</p>
+<ul>
+<li><p>Diabetes status (self-reported diagnosis) is the binary outcome of interest.</p></li>
+<li><p>BMI (body mass index (<span class="math inline">\(kg/m^2\)</span>)), BPSysAve (average systolic blood pressure (mmHg)), and PhysActive (binary physical activity) are selected as the primary exposures.</p></li>
+<li><p>Age (in years), Gender (sex at birth), Race1 (race/ethnicity), and Poverty (the income-to-poverty ratio) are demographic and socioeconomic characteristics included as adjustment covariates to account for potential confounding.</p></li>
+<li><p>Participant ID and SurveyYr (survey year) are retained for identification and survey cycle information.</p></li>
+</ul>
 </section>
-<section id="date-summaries-and-checking-missingness" class="level4">
-<h4 class="anchored" data-anchor-id="date-summaries-and-checking-missingness">Date Summaries and Checking Missingness</h4>
+<section id="checking-missingness" class="level4">
+<h4 class="anchored" data-anchor-id="checking-missingness">Checking Missingness</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>datselect <span class="sc">|&gt;</span></span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(BMI, BPSysAve, Age, Poverty) <span class="sc">|&gt;</span></span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summary</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>missingness <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">Variable =</span> <span class="fu">names</span>(datselect),</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">Missing =</span> <span class="fu">colSums</span>(<span class="fu">is.na</span>(datselect)),</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">Percentage =</span> <span class="fu">round</span>(<span class="fu">colMeans</span>(<span class="fu">is.na</span>(datselect)) <span class="sc">*</span> <span class="dv">100</span>, <span class="dv">2</span>),</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">row.names =</span> <span class="cn">NULL</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(missingness,</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">"Variable"</span>, <span class="st">"Missing Count"</span>, <span class="st">"Missing (%)"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output cell-output-stdout">
-<pre><code>      BMI           BPSysAve          Age           Poverty     
- Min.   :15.02   Min.   : 78.0   Min.   :19.00   Min.   :0.000  
- 1st Qu.:24.00   1st Qu.:109.0   1st Qu.:32.00   1st Qu.:1.350  
- Median :27.65   Median :119.0   Median :46.00   Median :2.890  
- Mean   :28.69   Mean   :120.9   Mean   :46.65   Mean   :2.928  
- 3rd Qu.:32.11   3rd Qu.:129.0   3rd Qu.:59.00   3rd Qu.:4.980  
- Max.   :81.25   Max.   :226.0   Max.   :80.00   Max.   :5.000  
- NA's   :65      NA's   :272                     NA's   :551    </code></pre>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Variable</th>
+<th style="text-align: right;">Missing Count</th>
+<th style="text-align: right;">Missing (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">ID</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">SurveyYr</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Diabetes</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0.03</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">BMI</td>
+<td style="text-align: right;">65</td>
+<td style="text-align: right;">0.88</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">BPSysAve</td>
+<td style="text-align: right;">272</td>
+<td style="text-align: right;">3.69</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">PhysActive</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Age</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Gender</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Race1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Poverty</td>
+<td style="text-align: right;">551</td>
+<td style="text-align: right;">7.47</td>
+</tr>
+</tbody>
+</table>
 </div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(datselect<span class="sc">$</span>Diabetes, <span class="at">useNA =</span> <span class="st">"ifany"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-  No  Yes &lt;NA&gt; 
-6627  743    2 </code></pre>
 </div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(datselect<span class="sc">$</span>PhysActive, <span class="at">useNA =</span> <span class="st">"ifany"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-  No  Yes 
-3490 3882 </code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(datselect<span class="sc">$</span>Gender, <span class="at">useNA =</span> <span class="st">"ifany"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-female   male 
-  3742   3630 </code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(datselect<span class="sc">$</span>Race1, <span class="at">useNA =</span> <span class="st">"ifany"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-   Black Hispanic  Mexican    White    Other 
-     842      423      622     4921      564 </code></pre>
-</div>
-</div>
+<p>Among the 7372 observations, 2 missingness in outcome Diabetes (0.03%), which did not affect much. And missing values were observed in BMI (65, 0.88%), in BPSysAve (272, 3.69%), and in Poverty (551, 7.74%).</p>
 </section>
-<section id="finalized-dataset" class="level4">
-<h4 class="anchored" data-anchor-id="finalized-dataset">Finalized Dataset</h4>
+<section id="finalized-analytical-dataset" class="level4">
+<h4 class="anchored" data-anchor-id="finalized-analytical-dataset">Finalized Analytical Dataset</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> datselect <span class="sc">|&gt;</span></span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">drop_na</span>()</span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(dat)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>dat <span class="ot">&lt;-</span> datselect <span class="sc">|&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">drop_na</span>()</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="fu">dim</span>(dat)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 6535   10</code></pre>
 </div>
 </div>
+<p>A complete case analysis was applied in this study. A total of 837 observations (11.35%) were dropped, the finalized dataset has 6535 observations and the 10 selected variables.</p>
 </section>
 </section>
-<section id="descriptive-statistics" class="level2">
-<h2 class="anchored" data-anchor-id="descriptive-statistics">Descriptive Statistics</h2>
+<section id="descriptive-statistics-eda" class="level2">
+<h2 class="anchored" data-anchor-id="descriptive-statistics-eda">Descriptive Statistics &amp; EDA</h2>
 <section id="outcome-variable-diabetes" class="level4">
 <h4 class="anchored" data-anchor-id="outcome-variable-diabetes">Outcome Variable: Diabetes</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(dat<span class="sc">$</span>Diabetes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(dat<span class="sc">$</span>Diabetes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>
@@ -376,7 +322,7 @@ female   male
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">prop.table</span>(<span class="fu">table</span>(dat<span class="sc">$</span>Diabetes))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">prop.table</span>(<span class="fu">table</span>(dat<span class="sc">$</span>Diabetes))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>
@@ -384,134 +330,61 @@ female   male
 0.8991584 0.1008416 </code></pre>
 </div>
 </div>
-</section>
-<section id="continuous-covariates-bmi-bpsysave-age-poverty" class="level4">
-<h4 class="anchored" data-anchor-id="continuous-covariates-bmi-bpsysave-age-poverty">Continuous Covariates: BMI, BPSysAve, Age, Poverty</h4>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>dat <span class="sc">|&gt;</span></span>
-<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(Diabetes) <span class="sc">|&gt;</span></span>
-<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarize</span>(</span>
-<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">n =</span> <span class="fu">n</span>(),</span>
-<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">across</span>(</span>
-<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>      <span class="fu">c</span>(BMI, BPSysAve, Age, Poverty),</span>
-<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>      <span class="fu">list</span>(</span>
-<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>        <span class="at">mean =</span> mean,</span>
-<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>        <span class="at">sd =</span> sd,</span>
-<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>        <span class="at">median =</span> median,</span>
-<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>        <span class="at">IQR =</span> IQR</span>
-<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>      )</span>
-<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 2 × 18
-  Diabetes     n BMI_mean BMI_sd BMI_median BMI_IQR BPSysAve_mean BPSysAve_sd
-  &lt;fct&gt;    &lt;int&gt;    &lt;dbl&gt;  &lt;dbl&gt;      &lt;dbl&gt;   &lt;dbl&gt;         &lt;dbl&gt;       &lt;dbl&gt;
-1 No        5876     28.3   6.32       27.3    7.85          120.        16.4
-2 Yes        659     32.8   8.29       31.5   10.4           128.        19.0
-# ℹ 10 more variables: BPSysAve_median &lt;dbl&gt;, BPSysAve_IQR &lt;dbl&gt;,
-#   Age_mean &lt;dbl&gt;, Age_sd &lt;dbl&gt;, Age_median &lt;dbl&gt;, Age_IQR &lt;dbl&gt;,
-#   Poverty_mean &lt;dbl&gt;, Poverty_sd &lt;dbl&gt;, Poverty_median &lt;dbl&gt;,
-#   Poverty_IQR &lt;dbl&gt;</code></pre>
-</div>
-</div>
-</section>
-<section id="categorical-covariates-physactive-gender-race1" class="level4">
-<h4 class="anchored" data-anchor-id="categorical-covariates-physactive-gender-race1">Categorical Covariates: PhysActive, Gender, Race1</h4>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">prop.table</span>(<span class="fu">table</span>(dat<span class="sc">$</span>PhysActive, dat<span class="sc">$</span>Diabetes), <span class="at">margin =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>     
-             No       Yes
-  No  0.4421375 0.6282246
-  Yes 0.5578625 0.3717754</code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">prop.table</span>(<span class="fu">table</span>(dat<span class="sc">$</span>Gender, dat<span class="sc">$</span>Diabetes), <span class="at">margin =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>        
-                No       Yes
-  female 0.5083390 0.4537178
-  male   0.4916610 0.5462822</code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">prop.table</span>(<span class="fu">table</span>(dat<span class="sc">$</span>Race1, dat<span class="sc">$</span>Diabetes), <span class="at">margin =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>          
-                   No        Yes
-  Black    0.10108918 0.16691958
-  Hispanic 0.05599047 0.05462822
-  Mexican  0.07896528 0.08649469
-  White    0.69298843 0.61153263
-  Other    0.07096664 0.08042489</code></pre>
-</div>
-</div>
+<p>Among the 6535 observations, 659 (10.08%) are reported having diabetes and 5876 (89.92%) did not have. According to these sample, the overall diabetes prevalence is about 10.08%.</p>
 </section>
 <section id="summary-table" class="level4">
 <h4 class="anchored" data-anchor-id="summary-table">Summary Table</h4>
-<p>AI used here:</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(gtsummary)</span>
-<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>table1 <span class="ot">&lt;-</span> dat <span class="sc">|&gt;</span></span>
-<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(</span>
-<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a>    Diabetes,</span>
-<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a>    Age, Gender, Race1, Poverty,</span>
-<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a>    BMI, BPSysAve, PhysActive</span>
-<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb43-9"><a href="#cb43-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tbl_summary</span>(</span>
-<span id="cb43-10"><a href="#cb43-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">by =</span> Diabetes,</span>
-<span id="cb43-11"><a href="#cb43-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">statistic =</span> <span class="fu">list</span>(</span>
-<span id="cb43-12"><a href="#cb43-12" aria-hidden="true" tabindex="-1"></a>      <span class="fu">all_continuous</span>() <span class="sc">~</span> <span class="st">"{mean} ({sd})"</span>,</span>
-<span id="cb43-13"><a href="#cb43-13" aria-hidden="true" tabindex="-1"></a>      <span class="fu">all_categorical</span>() <span class="sc">~</span> <span class="st">"{n} ({p}%)"</span>,</span>
-<span id="cb43-14"><a href="#cb43-14" aria-hidden="true" tabindex="-1"></a>      Poverty <span class="sc">~</span> <span class="st">"{median} ({p25}, {p75})"</span></span>
-<span id="cb43-15"><a href="#cb43-15" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb43-16"><a href="#cb43-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">digits =</span> <span class="fu">all_continuous</span>() <span class="sc">~</span> <span class="dv">2</span>,</span>
-<span id="cb43-17"><a href="#cb43-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">missing =</span> <span class="st">"no"</span>,</span>
-<span id="cb43-18"><a href="#cb43-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">label =</span> <span class="fu">list</span>(</span>
-<span id="cb43-19"><a href="#cb43-19" aria-hidden="true" tabindex="-1"></a>      Age <span class="sc">~</span> <span class="st">"Age (years)"</span>,</span>
-<span id="cb43-20"><a href="#cb43-20" aria-hidden="true" tabindex="-1"></a>      Gender <span class="sc">~</span> <span class="st">"Gender"</span>,</span>
-<span id="cb43-21"><a href="#cb43-21" aria-hidden="true" tabindex="-1"></a>      Race1 <span class="sc">~</span> <span class="st">"Race/Ethnicity"</span>,</span>
-<span id="cb43-22"><a href="#cb43-22" aria-hidden="true" tabindex="-1"></a>      Poverty <span class="sc">~</span> <span class="st">"Income-to-poverty ratio"</span>,</span>
-<span id="cb43-23"><a href="#cb43-23" aria-hidden="true" tabindex="-1"></a>      BMI <span class="sc">~</span> <span class="st">"BMI (kg/m²)"</span>,</span>
-<span id="cb43-24"><a href="#cb43-24" aria-hidden="true" tabindex="-1"></a>      BPSysAve <span class="sc">~</span> <span class="st">"Systolic blood pressure (mmHg)"</span>,</span>
-<span id="cb43-25"><a href="#cb43-25" aria-hidden="true" tabindex="-1"></a>      PhysActive <span class="sc">~</span> <span class="st">"Physical activity"</span></span>
-<span id="cb43-26"><a href="#cb43-26" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb43-27"><a href="#cb43-27" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb43-28"><a href="#cb43-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">add_overall</span>() <span class="sc">|&gt;</span></span>
-<span id="cb43-29"><a href="#cb43-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">bold_labels</span>()</span>
-<span id="cb43-30"><a href="#cb43-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb43-31"><a href="#cb43-31" aria-hidden="true" tabindex="-1"></a>table1</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>table1 <span class="ot">&lt;-</span> dat <span class="sc">|&gt;</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    Diabetes,</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    Age, Gender, Race1, Poverty,</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    BMI, BPSysAve, PhysActive</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tbl_summary</span>(</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">by =</span> Diabetes,</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">statistic =</span> <span class="fu">list</span>(</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>      <span class="fu">all_continuous</span>() <span class="sc">~</span> <span class="st">"{mean} ({sd})"</span>,</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>      <span class="fu">all_categorical</span>() <span class="sc">~</span> <span class="st">"{n} ({p}%)"</span>,</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>      Poverty <span class="sc">~</span> <span class="st">"{median} ({p25}, {p75})"</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">digits =</span> <span class="fu">all_continuous</span>() <span class="sc">~</span> <span class="dv">2</span>,</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">missing =</span> <span class="st">"no"</span>,</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">label =</span> <span class="fu">list</span>(</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>      Age <span class="sc">~</span> <span class="st">"Age (years)"</span>,</span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>      Gender <span class="sc">~</span> <span class="st">"Gender"</span>,</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>      Race1 <span class="sc">~</span> <span class="st">"Race/Ethnicity"</span>,</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>      Poverty <span class="sc">~</span> <span class="st">"Income-to-poverty ratio"</span>,</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>      BMI <span class="sc">~</span> <span class="st">"BMI (kg/m²)"</span>,</span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>      BPSysAve <span class="sc">~</span> <span class="st">"Systolic blood pressure (mmHg)"</span>,</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>      PhysActive <span class="sc">~</span> <span class="st">"Physical activity"</span></span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">add_overall</span>() <span class="sc">|&gt;</span></span>
+<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">bold_labels</span>()</span>
+<span id="cb13-28"><a href="#cb13-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-29"><a href="#cb13-29" aria-hidden="true" tabindex="-1"></a>table1</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
-<div id="ayrkpwrkul" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#ayrkpwrkul table {
+<div id="uylxxmqvom" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#uylxxmqvom table {
   font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-#ayrkpwrkul thead, #ayrkpwrkul tbody, #ayrkpwrkul tfoot, #ayrkpwrkul tr, #ayrkpwrkul td, #ayrkpwrkul th {
+#uylxxmqvom thead, #uylxxmqvom tbody, #uylxxmqvom tfoot, #uylxxmqvom tr, #uylxxmqvom td, #uylxxmqvom th {
   border-style: none;
 }
 
-#ayrkpwrkul p {
+#uylxxmqvom p {
   margin: 0;
   padding: 0;
 }
 
-#ayrkpwrkul .gt_table {
+#uylxxmqvom .gt_table {
   display: table;
   border-collapse: collapse;
   line-height: normal;
@@ -537,12 +410,12 @@ female   male
   border-left-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_caption {
+#uylxxmqvom .gt_caption {
   padding-top: 4px;
   padding-bottom: 4px;
 }
 
-#ayrkpwrkul .gt_title {
+#uylxxmqvom .gt_title {
   color: #333333;
   font-size: 125%;
   font-weight: initial;
@@ -554,7 +427,7 @@ female   male
   border-bottom-width: 0;
 }
 
-#ayrkpwrkul .gt_subtitle {
+#uylxxmqvom .gt_subtitle {
   color: #333333;
   font-size: 85%;
   font-weight: initial;
@@ -566,7 +439,7 @@ female   male
   border-top-width: 0;
 }
 
-#ayrkpwrkul .gt_heading {
+#uylxxmqvom .gt_heading {
   background-color: #FFFFFF;
   text-align: center;
   border-bottom-color: #FFFFFF;
@@ -578,13 +451,13 @@ female   male
   border-right-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_bottom_border {
+#uylxxmqvom .gt_bottom_border {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_col_headings {
+#uylxxmqvom .gt_col_headings {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -599,7 +472,7 @@ female   male
   border-right-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_col_heading {
+#uylxxmqvom .gt_col_heading {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -619,7 +492,7 @@ female   male
   overflow-x: hidden;
 }
 
-#ayrkpwrkul .gt_column_spanner_outer {
+#uylxxmqvom .gt_column_spanner_outer {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -631,15 +504,15 @@ female   male
   padding-right: 4px;
 }
 
-#ayrkpwrkul .gt_column_spanner_outer:first-child {
+#uylxxmqvom .gt_column_spanner_outer:first-child {
   padding-left: 0;
 }
 
-#ayrkpwrkul .gt_column_spanner_outer:last-child {
+#uylxxmqvom .gt_column_spanner_outer:last-child {
   padding-right: 0;
 }
 
-#ayrkpwrkul .gt_column_spanner {
+#uylxxmqvom .gt_column_spanner {
   border-bottom-style: solid;
   border-bottom-width: 2px;
   border-bottom-color: #D3D3D3;
@@ -651,11 +524,11 @@ female   male
   width: 100%;
 }
 
-#ayrkpwrkul .gt_spanner_row {
+#uylxxmqvom .gt_spanner_row {
   border-bottom-style: hidden;
 }
 
-#ayrkpwrkul .gt_group_heading {
+#uylxxmqvom .gt_group_heading {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -681,7 +554,7 @@ female   male
   text-align: left;
 }
 
-#ayrkpwrkul .gt_empty_group_heading {
+#uylxxmqvom .gt_empty_group_heading {
   padding: 0.5px;
   color: #333333;
   background-color: #FFFFFF;
@@ -696,15 +569,15 @@ female   male
   vertical-align: middle;
 }
 
-#ayrkpwrkul .gt_from_md > :first-child {
+#uylxxmqvom .gt_from_md > :first-child {
   margin-top: 0;
 }
 
-#ayrkpwrkul .gt_from_md > :last-child {
+#uylxxmqvom .gt_from_md > :last-child {
   margin-bottom: 0;
 }
 
-#ayrkpwrkul .gt_row {
+#uylxxmqvom .gt_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -723,7 +596,7 @@ female   male
   overflow-x: hidden;
 }
 
-#ayrkpwrkul .gt_stub {
+#uylxxmqvom .gt_stub {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -736,7 +609,7 @@ female   male
   padding-right: 5px;
 }
 
-#ayrkpwrkul .gt_stub_row_group {
+#uylxxmqvom .gt_stub_row_group {
   color: #333333;
   background-color: #FFFFFF;
   font-size: 100%;
@@ -750,15 +623,15 @@ female   male
   vertical-align: top;
 }
 
-#ayrkpwrkul .gt_row_group_first td {
+#uylxxmqvom .gt_row_group_first td {
   border-top-width: 2px;
 }
 
-#ayrkpwrkul .gt_row_group_first th {
+#uylxxmqvom .gt_row_group_first th {
   border-top-width: 2px;
 }
 
-#ayrkpwrkul .gt_summary_row {
+#uylxxmqvom .gt_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -768,16 +641,16 @@ female   male
   padding-right: 5px;
 }
 
-#ayrkpwrkul .gt_first_summary_row {
+#uylxxmqvom .gt_first_summary_row {
   border-top-style: solid;
   border-top-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_first_summary_row.thick {
+#uylxxmqvom .gt_first_summary_row.thick {
   border-top-width: 2px;
 }
 
-#ayrkpwrkul .gt_last_summary_row {
+#uylxxmqvom .gt_last_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -787,7 +660,7 @@ female   male
   border-bottom-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_grand_summary_row {
+#uylxxmqvom .gt_grand_summary_row {
   color: #333333;
   background-color: #FFFFFF;
   text-transform: inherit;
@@ -797,7 +670,7 @@ female   male
   padding-right: 5px;
 }
 
-#ayrkpwrkul .gt_first_grand_summary_row {
+#uylxxmqvom .gt_first_grand_summary_row {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -807,7 +680,7 @@ female   male
   border-top-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_last_grand_summary_row_top {
+#uylxxmqvom .gt_last_grand_summary_row_top {
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 5px;
@@ -817,11 +690,11 @@ female   male
   border-bottom-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_striped {
+#uylxxmqvom .gt_striped {
   background-color: rgba(128, 128, 128, 0.05);
 }
 
-#ayrkpwrkul .gt_table_body {
+#uylxxmqvom .gt_table_body {
   border-top-style: solid;
   border-top-width: 2px;
   border-top-color: #D3D3D3;
@@ -830,7 +703,7 @@ female   male
   border-bottom-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_footnotes {
+#uylxxmqvom .gt_footnotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -844,7 +717,7 @@ female   male
   border-right-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_footnote {
+#uylxxmqvom .gt_footnote {
   margin: 0px;
   font-size: 90%;
   padding-top: 4px;
@@ -853,7 +726,7 @@ female   male
   padding-right: 5px;
 }
 
-#ayrkpwrkul .gt_sourcenotes {
+#uylxxmqvom .gt_sourcenotes {
   color: #333333;
   background-color: #FFFFFF;
   border-bottom-style: none;
@@ -867,7 +740,7 @@ female   male
   border-right-color: #D3D3D3;
 }
 
-#ayrkpwrkul .gt_sourcenote {
+#uylxxmqvom .gt_sourcenote {
   font-size: 90%;
   padding-top: 4px;
   padding-bottom: 4px;
@@ -875,72 +748,72 @@ female   male
   padding-right: 5px;
 }
 
-#ayrkpwrkul .gt_left {
+#uylxxmqvom .gt_left {
   text-align: left;
 }
 
-#ayrkpwrkul .gt_center {
+#uylxxmqvom .gt_center {
   text-align: center;
 }
 
-#ayrkpwrkul .gt_right {
+#uylxxmqvom .gt_right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-#ayrkpwrkul .gt_font_normal {
+#uylxxmqvom .gt_font_normal {
   font-weight: normal;
 }
 
-#ayrkpwrkul .gt_font_bold {
+#uylxxmqvom .gt_font_bold {
   font-weight: bold;
 }
 
-#ayrkpwrkul .gt_font_italic {
+#uylxxmqvom .gt_font_italic {
   font-style: italic;
 }
 
-#ayrkpwrkul .gt_super {
+#uylxxmqvom .gt_super {
   font-size: 65%;
 }
 
-#ayrkpwrkul .gt_footnote_marks {
+#uylxxmqvom .gt_footnote_marks {
   font-size: 75%;
   vertical-align: 0.4em;
   position: initial;
 }
 
-#ayrkpwrkul .gt_asterisk {
+#uylxxmqvom .gt_asterisk {
   font-size: 100%;
   vertical-align: 0;
 }
 
-#ayrkpwrkul .gt_indent_1 {
+#uylxxmqvom .gt_indent_1 {
   text-indent: 5px;
 }
 
-#ayrkpwrkul .gt_indent_2 {
+#uylxxmqvom .gt_indent_2 {
   text-indent: 10px;
 }
 
-#ayrkpwrkul .gt_indent_3 {
+#uylxxmqvom .gt_indent_3 {
   text-indent: 15px;
 }
 
-#ayrkpwrkul .gt_indent_4 {
+#uylxxmqvom .gt_indent_4 {
   text-indent: 20px;
 }
 
-#ayrkpwrkul .gt_indent_5 {
+#uylxxmqvom .gt_indent_5 {
   text-indent: 25px;
 }
 
-#ayrkpwrkul .katex-display {
+#uylxxmqvom .katex-display {
   display: inline-flex !important;
   margin-bottom: 0.75em !important;
 }
 
-#ayrkpwrkul div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+#uylxxmqvom div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
   height: 0px !important;
 }
 </style>
@@ -1065,39 +938,182 @@ N = 659<span class="gt_footnote_marks" style="white-space:nowrap;font-style:ital
 </div>
 </div>
 </div>
+<p>The above table summarized the selected metabolic, lifestyle, demographic and socioeconomic characteristics of the sample data, stratified by diabetes status. Continuous variables are summarized by means and standard deviations, except for the income-to-poverty ratio, which is summarized using the median and IQR due to the significant skewness of poverty data. Categorical variables are summarized using frequencies and proportions.</p>
+<p>It is observed that the group with diabetes generally have a higher mean BMI (32.75 vs.&nbsp;28.31 <span class="math inline">\(kg/m^2\)</span>), higher mean systolic blood pressure (128.19 vs.&nbsp;119.94 mmHg), older mean age (60 vs.&nbsp;45 years old), and a lower median income-to-poverty ratio (2.27 vs.&nbsp;3.03), compared with those without diabetes. We could depict a general different between the two outcome groups from the continuous variables.</p>
+<p>The proportion of physically active group is considerably lower in the diabetes group than in the diabetes-free group (37.18% vs.&nbsp;55.79%). The composition of gender is similar in both groups. Differences in racial and ethnic composition are observed between the two groups, particularly among White and Black categories.</p>
+<p>Generally, higher BMI, higher systolic blood pressure, lower physical activity, older age and lower income-to-poverty ratio are observed in the diabetes group. These descriptive findings provide an intuitive sense of potential associations, need to be explored and tested further.</p>
 </section>
-</section>
-<section id="eda" class="level2">
-<h2 class="anchored" data-anchor-id="eda">EDA</h2>
-<section id="histograms" class="level4">
-<h4 class="anchored" data-anchor-id="histograms">Histograms</h4>
-<p>– for Continuous Covariates: BMI, BPSysAve, Age, Poverty</p>
+<section id="group-specific-prevalence" class="level4">
+<h4 class="anchored" data-anchor-id="group-specific-prevalence">Group-specific Prevalence</h4>
+<p>– for Categorical Covariates: PhysActive, Gender, Race1</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>histograms <span class="ot">&lt;-</span> <span class="cf">function</span> (data, covariate) {</span>
-<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(data, <span class="fu">aes</span>(<span class="at">x =</span> {{covariate}} )) <span class="sc">+</span></span>
-<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_histogram</span>(<span class="at">fill =</span> <span class="st">"pink"</span>) <span class="sc">+</span> </span>
-<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">y =</span> <span class="st">"Frequency"</span>) <span class="sc">+</span></span>
-<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>()</span>
-<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a><span class="co"># BMI</span></span>
-<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>p1 <span class="ot">&lt;-</span> <span class="fu">histograms</span>(dat, BMI)</span>
-<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a><span class="co"># BPSysAve</span></span>
-<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>p2 <span class="ot">&lt;-</span> <span class="fu">histograms</span>(dat, BPSysAve)</span>
-<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Age</span></span>
-<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a>p3 <span class="ot">&lt;-</span> <span class="fu">histograms</span>(dat, Age)</span>
-<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Poverty</span></span>
-<span id="cb44-14"><a href="#cb44-14" aria-hidden="true" tabindex="-1"></a>p4 <span class="ot">&lt;-</span> <span class="fu">histograms</span>(dat, Poverty)</span>
-<span id="cb44-15"><a href="#cb44-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-16"><a href="#cb44-16" aria-hidden="true" tabindex="-1"></a>(p1 <span class="sc">+</span> p2) <span class="sc">/</span> (p3 <span class="sc">+</span> p4)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>prevalence <span class="ot">&lt;-</span> <span class="cf">function</span>(data, covariate) {</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  data <span class="sc">|&gt;</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>({{ covariate }}) <span class="sc">|&gt;</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarize</span>(</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>      <span class="at">n =</span> <span class="fu">n</span>(),</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>      <span class="at">cases =</span> <span class="fu">sum</span>(Diabetes <span class="sc">==</span> <span class="st">"Yes"</span>),</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>      <span class="at">prevalence =</span> <span class="fu">mean</span>(Diabetes <span class="sc">==</span> <span class="st">"Yes"</span>),</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>      <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>prev_table <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">prevalence</span>(dat, PhysActive) <span class="sc">|&gt;</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">rename</span>(<span class="at">Group =</span> PhysActive) <span class="sc">|&gt;</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">Covariate =</span> <span class="st">"Physical activity"</span>),</span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">prevalence</span>(dat, Gender) <span class="sc">|&gt;</span></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">rename</span>(<span class="at">Group =</span> Gender) <span class="sc">|&gt;</span></span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">Covariate =</span> <span class="st">"Gender"</span>),</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">prevalence</span>(dat, Race1) <span class="sc">|&gt;</span></span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">rename</span>(<span class="at">Group =</span> Race1) <span class="sc">|&gt;</span></span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">Covariate =</span> <span class="st">"Race/Ethnicity"</span>)</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(Covariate, Group, n, cases, prevalence) <span class="sc">|&gt;</span></span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">prevalence =</span> <span class="fu">round</span>(prevalence <span class="sc">*</span> <span class="dv">100</span>, <span class="dv">2</span>))</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(prev_table,</span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>             <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">"Covariate"</span>, <span class="st">"Group"</span>, <span class="st">"N"</span>,</span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>                           <span class="st">"Diabetes Cases"</span>, <span class="st">"Prevalence (%)"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output cell-output-stderr">
-<pre><code>`stat_bin()` using `bins = 30`. Pick better value `binwidth`.
-`stat_bin()` using `bins = 30`. Pick better value `binwidth`.
-`stat_bin()` using `bins = 30`. Pick better value `binwidth`.
-`stat_bin()` using `bins = 30`. Pick better value `binwidth`.</code></pre>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Covariate</th>
+<th style="text-align: left;">Group</th>
+<th style="text-align: right;">N</th>
+<th style="text-align: right;">Diabetes Cases</th>
+<th style="text-align: right;">Prevalence (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Physical activity</td>
+<td style="text-align: left;">No</td>
+<td style="text-align: right;">3012</td>
+<td style="text-align: right;">414</td>
+<td style="text-align: right;">13.75</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Physical activity</td>
+<td style="text-align: left;">Yes</td>
+<td style="text-align: right;">3523</td>
+<td style="text-align: right;">245</td>
+<td style="text-align: right;">6.95</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Gender</td>
+<td style="text-align: left;">female</td>
+<td style="text-align: right;">3286</td>
+<td style="text-align: right;">299</td>
+<td style="text-align: right;">9.10</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Gender</td>
+<td style="text-align: left;">male</td>
+<td style="text-align: right;">3249</td>
+<td style="text-align: right;">360</td>
+<td style="text-align: right;">11.08</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Race/Ethnicity</td>
+<td style="text-align: left;">Black</td>
+<td style="text-align: right;">704</td>
+<td style="text-align: right;">110</td>
+<td style="text-align: right;">15.62</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Race/Ethnicity</td>
+<td style="text-align: left;">Hispanic</td>
+<td style="text-align: right;">365</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">9.86</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Race/Ethnicity</td>
+<td style="text-align: left;">Mexican</td>
+<td style="text-align: right;">521</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">10.94</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Race/Ethnicity</td>
+<td style="text-align: left;">White</td>
+<td style="text-align: right;">4475</td>
+<td style="text-align: right;">403</td>
+<td style="text-align: right;">9.01</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Race/Ethnicity</td>
+<td style="text-align: left;">Other</td>
+<td style="text-align: right;">470</td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">11.28</td>
+</tr>
+</tbody>
+</table>
 </div>
+</div>
+<p>The aboved table summarized the diabetes prevalence in each level of categorical variables. The prevalence is higher in the physically inactive group than active ones; slightly higher in males than females; relatively highest in the Black group compared to all other races.</p>
+</section>
+<section id="histograms" class="level4">
+<h4 class="anchored" data-anchor-id="histograms">Histograms</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>histograms <span class="ot">&lt;-</span> <span class="cf">function</span> (data, covariate) {</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(data, <span class="fu">aes</span>(<span class="at">x =</span> {{covariate}} )) <span class="sc">+</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_histogram</span>(<span class="at">fill =</span> <span class="st">"pink"</span>,  <span class="at">color =</span> <span class="st">"black"</span>) <span class="sc">+</span> </span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">y =</span> <span class="st">"Frequency"</span>) <span class="sc">+</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>()</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="co"># BMI</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>p1 <span class="ot">&lt;-</span> <span class="fu">histograms</span>(dat, BMI)</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="co"># BPSysAve</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>p2 <span class="ot">&lt;-</span> <span class="fu">histograms</span>(dat, BPSysAve)</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Age</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>p3 <span class="ot">&lt;-</span> <span class="fu">histograms</span>(dat, Age)</span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Poverty</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>p4 <span class="ot">&lt;-</span> <span class="fu">histograms</span>(dat, Poverty)</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>(p1 <span class="sc">+</span> p2) <span class="sc">/</span> (p3 <span class="sc">+</span> p4)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="vignette1NHANES_files/figure-html/unnamed-chunk-9-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>From the histograms, both BMI is right-skewed; BPSysAve is approximately normallt distributed; Age is relatively uniformly distributed across young and mid-age, with fewer observations among the older group; and a lot extrete observations are concertrated at age = 40, age = 80 and Poverty = 5 (the upper limits).</p>
+</section>
+<section id="boxplots" class="level4">
+<h4 class="anchored" data-anchor-id="boxplots">Boxplots</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>boxplots <span class="ot">&lt;-</span> <span class="cf">function</span>(data, covariate, ylab) {</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(data, <span class="fu">aes</span>(<span class="at">x =</span> Diabetes, <span class="at">y =</span> {{ covariate }}, <span class="at">fill =</span> Diabetes)) <span class="sc">+</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_boxplot</span>() <span class="sc">+</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Diabetes Status"</span>, <span class="at">y =</span> ylab) <span class="sc">+</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>()</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="co"># BMI</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>p5 <span class="ot">&lt;-</span> <span class="fu">boxplots</span>(dat, BMI, <span class="st">"BMI"</span>)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="co"># BPSysAve</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>p6 <span class="ot">&lt;-</span> <span class="fu">boxplots</span>(dat, BPSysAve, <span class="st">"BPSysAve"</span>)</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Age</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>p7 <span class="ot">&lt;-</span> <span class="fu">boxplots</span>(dat, Age, <span class="st">"Age"</span>)</span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Poverty</span></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>p8 <span class="ot">&lt;-</span> <span class="fu">boxplots</span>(dat, Poverty, <span class="st">"Poverty"</span>)</span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>(p5 <span class="sc">+</span> p6) <span class="sc">/</span> (p7 <span class="sc">+</span> p8)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
@@ -1106,101 +1122,17 @@ N = 659<span class="gt_footnote_marks" style="white-space:nowrap;font-style:ital
 </div>
 </div>
 </div>
-<p>Boxplots</p>
-<p>– for Continuous Covariates: BMI, BPSysAve, Age, Poverty by Diabetes</p>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>boxplots <span class="ot">&lt;-</span> <span class="cf">function</span>(data, covariate, ylab) {</span>
-<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(data, <span class="fu">aes</span>(<span class="at">x =</span> Diabetes, <span class="at">y =</span> {{ covariate }}, <span class="at">fill =</span> Diabetes)) <span class="sc">+</span></span>
-<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_boxplot</span>() <span class="sc">+</span></span>
-<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Diabetes Status"</span>, <span class="at">y =</span> ylab) <span class="sc">+</span></span>
-<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>()</span>
-<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a><span class="co"># BMI</span></span>
-<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a>p5 <span class="ot">&lt;-</span> <span class="fu">boxplots</span>(dat, BMI, <span class="st">"BMI"</span>)</span>
-<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a><span class="co"># BPSysAve</span></span>
-<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a>p6 <span class="ot">&lt;-</span> <span class="fu">boxplots</span>(dat, BPSysAve, <span class="st">"BPSysAve"</span>)</span>
-<span id="cb46-11"><a href="#cb46-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Age</span></span>
-<span id="cb46-12"><a href="#cb46-12" aria-hidden="true" tabindex="-1"></a>p7 <span class="ot">&lt;-</span> <span class="fu">boxplots</span>(dat, Age, <span class="st">"Age"</span>)</span>
-<span id="cb46-13"><a href="#cb46-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Poverty</span></span>
-<span id="cb46-14"><a href="#cb46-14" aria-hidden="true" tabindex="-1"></a>p8 <span class="ot">&lt;-</span> <span class="fu">boxplots</span>(dat, Poverty, <span class="st">"Poverty"</span>)</span>
-<span id="cb46-15"><a href="#cb46-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-16"><a href="#cb46-16" aria-hidden="true" tabindex="-1"></a>(p5 <span class="sc">+</span> p6) <span class="sc">/</span> (p7 <span class="sc">+</span> p8)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="vignette1NHANES_files/figure-html/unnamed-chunk-11-1.png" class="img-fluid figure-img" width="672"></p>
-</figure>
-</div>
-</div>
-</div>
-</section>
-<section id="group-specific-prevalence" class="level4">
-<h4 class="anchored" data-anchor-id="group-specific-prevalence">Group-specific Prevalence</h4>
-<p>– for Categorical Covariates: PhysActive, Gender, Race1</p>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>prevalence <span class="ot">&lt;-</span> <span class="cf">function</span>(data, covariate) {</span>
-<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>  data <span class="sc">|&gt;</span></span>
-<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>({{ covariate }}) <span class="sc">|&gt;</span></span>
-<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">summarize</span>(</span>
-<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a>      <span class="at">n =</span> <span class="fu">n</span>(),</span>
-<span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a>      <span class="at">cases =</span> <span class="fu">sum</span>(Diabetes <span class="sc">==</span> <span class="st">"Yes"</span>),</span>
-<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a>      <span class="at">prevalence =</span> <span class="fu">mean</span>(Diabetes <span class="sc">==</span> <span class="st">"Yes"</span>),</span>
-<span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a>      <span class="at">.groups =</span> <span class="st">"drop"</span></span>
-<span id="cb47-9"><a href="#cb47-9" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb47-10"><a href="#cb47-10" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb47-11"><a href="#cb47-11" aria-hidden="true" tabindex="-1"></a><span class="co"># PhysActive</span></span>
-<span id="cb47-12"><a href="#cb47-12" aria-hidden="true" tabindex="-1"></a><span class="fu">prevalence</span>(dat, PhysActive)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 2 × 4
-  PhysActive     n cases prevalence
-  &lt;fct&gt;      &lt;int&gt; &lt;int&gt;      &lt;dbl&gt;
-1 No          3012   414     0.137 
-2 Yes         3523   245     0.0695</code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Gender</span></span>
-<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a><span class="fu">prevalence</span>(dat, Gender)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 2 × 4
-  Gender     n cases prevalence
-  &lt;fct&gt;  &lt;int&gt; &lt;int&gt;      &lt;dbl&gt;
-1 female  3286   299     0.0910
-2 male    3249   360     0.111 </code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb51"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Race1</span></span>
-<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a><span class="fu">prevalence</span>(dat, Race1)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 5 × 4
-  Race1        n cases prevalence
-  &lt;fct&gt;    &lt;int&gt; &lt;int&gt;      &lt;dbl&gt;
-1 Black      704   110     0.156 
-2 Hispanic   365    36     0.0986
-3 Mexican    521    57     0.109 
-4 White     4475   403     0.0901
-5 Other      470    53     0.113 </code></pre>
-</div>
-</div>
+<p>From the boxplots, the patterns agreed with the previous descriptive statistics.</p>
 </section>
 <section id="correlation-matrix" class="level4">
 <h4 class="anchored" data-anchor-id="correlation-matrix">Correlation Matrix</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>correlation <span class="ot">&lt;-</span> dat <span class="sc">|&gt;</span></span>
-<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(BMI, BPSysAve, Age, Poverty) <span class="sc">|&gt;</span></span>
-<span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cor</span>()</span>
-<span id="cb53-4"><a href="#cb53-4" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(correlation, <span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>correlation <span class="ot">&lt;-</span> dat <span class="sc">|&gt;</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(BMI, BPSysAve, Age, Poverty) <span class="sc">|&gt;</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">cor</span>()</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(correlation, <span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>             BMI BPSysAve    Age Poverty
@@ -1210,20 +1142,23 @@ Age       0.0572   0.4128 1.0000  0.1461
 Poverty  -0.0723  -0.0288 0.1461  1.0000</code></pre>
 </div>
 </div>
+<p>The correlation matrix shows overall weak linear correlations between the four continuous covariates. Only the correlation between age and average systolic blood pressure is 0.4128, indicating a moderately positive association. Thus suggesting a possible confounding effect of age on relationship between Diabetes and BPSysAve.</p>
 </section>
 </section>
 <section id="logistic-regression-modeling" class="level2">
 <h2 class="anchored" data-anchor-id="logistic-regression-modeling">Logistic Regression Modeling</h2>
+<p>The following is a series of logistic regression modeling: <span class="math display">\[logit(p_i) = \beta_0 + \beta_1X_{i1} + ... + \beta_pX_{ip} \qquad \text{for  i = 1, ... ,6535}\]</span></p>
+<p>attempting to find the subset of predictors X to best model the relationship between diabetes status and the exposure covariates.</p>
 <section id="exposure-only-model" class="level4">
 <h4 class="anchored" data-anchor-id="exposure-only-model">Exposure-Only model</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb55"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a>mod1 <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
-<span id="cb55-2"><a href="#cb55-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> BMI <span class="sc">+</span> BPSysAve <span class="sc">+</span> PhysActive,</span>
-<span id="cb55-3"><a href="#cb55-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
-<span id="cb55-4"><a href="#cb55-4" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb55-5"><a href="#cb55-5" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod1)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>mod1 <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> BMI <span class="sc">+</span> BPSysAve <span class="sc">+</span> PhysActive,</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod1)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>
@@ -1249,18 +1184,27 @@ AIC: 3912.5
 Number of Fisher Scoring iterations: 5</code></pre>
 </div>
 </div>
+<p><span class="math display">\[
+logit(\hat{p}_i) = -6.988209 + 0.074231X_{i1} + 0.022672X_{i2} -0.553633X_{i3}
+\]</span></p>
+<p>for i=1,…,6535, where <span class="math inline">\(X_{i1}\)</span> is the BMI (<span class="math inline">\(kg/m^2\)</span>), <span class="math inline">\(X_{i2}\)</span> is the BPSysAve (average systolic blood pressure (mmHg)), and <span class="math inline">\(X_{i3}\)</span> is the PhysActive (binary physical activity).</p>
+<p>All 3 exposures are statistically significantly assiciated with the outcome Diabetes:</p>
+<p><strong>BMI</strong> (<span class="math inline">\(\hat{\beta}_1\)</span> = 0.074231, p &lt; 0.001): Each one <span class="math inline">\(kg/m^2\)</span> increase in BMI was associated with approximately 7.7% higher odds of diabetes (OR = <span class="math inline">\(e^{0.074231}\)</span> = 1.077), on average, holding all other covariates constant, according to these sample data.</p>
+<p><strong>BPSysAve</strong> (<span class="math inline">\(\hat{\beta}_2\)</span> = 0.022672, p &lt; 0.001): Each one mmHg increase in average systolic blood pressure was associated with approximately 2.3% higher odds of diabetes (OR = <span class="math inline">\(e^{0.022672}\)</span> = 1.023), on average, holding all other covariates constant, according to these sample data.</p>
+<p><strong>PhysActive</strong> (<span class="math inline">\(\hat{\beta}_3\)</span> = -0.553633, p &lt; 0.001): The odds of diabetes among physically acitive group was about 0.5749 times the odds of diabetes among physically inacitive group (OR = <span class="math inline">\(e^{-0.553633}\)</span> = 0.5749), on average, holding all other covariates constant, according to these sample data.</p>
+<p>These findings are consistent with the patterns observed in the descriptive analysis and EDA. Next, Age, gender, Race1, and Poverty were included into the model to explore potential confounding effect.</p>
 </section>
 <section id="adjusted-with-demographicsocioeconomic-model" class="level4">
 <h4 class="anchored" data-anchor-id="adjusted-with-demographicsocioeconomic-model">Adjusted-with-Demographic&amp;Socioeconomic model</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb57"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb57-1"><a href="#cb57-1" aria-hidden="true" tabindex="-1"></a>mod2 <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
-<span id="cb57-2"><a href="#cb57-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> BMI <span class="sc">+</span> BPSysAve <span class="sc">+</span> PhysActive <span class="sc">+</span></span>
-<span id="cb57-3"><a href="#cb57-3" aria-hidden="true" tabindex="-1"></a>    Age <span class="sc">+</span> Gender <span class="sc">+</span> Race1 <span class="sc">+</span> Poverty,</span>
-<span id="cb57-4"><a href="#cb57-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
-<span id="cb57-5"><a href="#cb57-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb57-6"><a href="#cb57-6" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>mod2 <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> BMI <span class="sc">+</span> BPSysAve <span class="sc">+</span> PhysActive <span class="sc">+</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    Age <span class="sc">+</span> Gender <span class="sc">+</span> Race1 <span class="sc">+</span> Poverty,</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>
@@ -1293,257 +1237,289 @@ AIC: 3463
 Number of Fisher Scoring iterations: 6</code></pre>
 </div>
 </div>
+<p>After adjustment, the positive association between BMI and diabetes remained statistically significant and became stronger (<span class="math inline">\(\hat{\beta}_1\)</span> = 0.095509, p &lt; 0.001): Each one <span class="math inline">\(kg/m^2\)</span> increase in BMI was associated with approximately 10.02% higher odds of diabetes (OR = <span class="math inline">\(e^{0.095509}\)</span> = 1.1002), on average, holding all other covariates constant, according to these sample data. However, BPSysAve and PhyActive became statistically insignificant.</p>
+<p>All coefficients of the four confounders are statistically significantly different from 0, suggesting that these demographic and socioeconomic factors may somehow account for the association observed in the exposure-only model.</p>
 </section>
 <section id="quadratic-model" class="level4">
 <h4 class="anchored" data-anchor-id="quadratic-model">Quadratic model</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb59"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a>mod3 <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
-<span id="cb59-2"><a href="#cb59-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> BMI <span class="sc">+</span> <span class="fu">I</span>(BMI<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> BPSysAve <span class="sc">+</span> <span class="fu">I</span>(BPSysAve<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> </span>
-<span id="cb59-3"><a href="#cb59-3" aria-hidden="true" tabindex="-1"></a>    PhysActive <span class="sc">+</span> Age <span class="sc">+</span> Gender <span class="sc">+</span> Race1 <span class="sc">+</span> Poverty,</span>
-<span id="cb59-4"><a href="#cb59-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
-<span id="cb59-5"><a href="#cb59-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb59-6"><a href="#cb59-6" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod3)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>mod3 <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> BMI <span class="sc">+</span> <span class="fu">I</span>(BMI<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> BPSysAve <span class="sc">+</span> <span class="fu">I</span>(BPSysAve<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> </span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    PhysActive <span class="sc">+</span> Age <span class="sc">+</span> <span class="fu">I</span>(Age<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> Gender <span class="sc">+</span> Race1 <span class="sc">+</span> Poverty <span class="sc">+</span> <span class="fu">I</span>(Poverty<span class="sc">^</span><span class="dv">2</span>),</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod3)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 Call:
 glm(formula = Diabetes ~ BMI + I(BMI^2) + BPSysAve + I(BPSysAve^2) + 
-    PhysActive + Age + Gender + Race1 + Poverty, family = binomial(), 
-    data = dat)
+    PhysActive + Age + I(Age^2) + Gender + Race1 + Poverty + 
+    I(Poverty^2), family = binomial(), data = dat)
 
 Coefficients:
                 Estimate Std. Error z value Pr(&gt;|z|)    
-(Intercept)   -9.286e+00  1.474e+00  -6.301 2.96e-10 ***
-BMI            1.448e-01  3.074e-02   4.712 2.45e-06 ***
-I(BMI^2)      -6.822e-04  4.121e-04  -1.655 0.097826 .  
-BPSysAve       5.950e-03  2.067e-02   0.288 0.773465    
-I(BPSysAve^2) -1.250e-05  7.574e-05  -0.165 0.868923    
-PhysActiveYes -1.443e-01  9.540e-02  -1.512 0.130449    
-Age            6.396e-02  3.327e-03  19.223  &lt; 2e-16 ***
-Gendermale     4.664e-01  9.195e-02   5.072 3.93e-07 ***
-Race1Hispanic -2.632e-01  2.238e-01  -1.176 0.239610    
-Race1Mexican  -4.463e-02  1.945e-01  -0.229 0.818519    
-Race1White    -7.078e-01  1.331e-01  -5.318 1.05e-07 ***
-Race1Other     2.072e-01  2.013e-01   1.029 0.303441    
-Poverty       -1.065e-01  2.978e-02  -3.576 0.000349 ***
----
-Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-
-(Dispersion parameter for binomial family taken to be 1)
-
-    Null deviance: 4273.0  on 6534  degrees of freedom
-Residual deviance: 3438.3  on 6522  degrees of freedom
-AIC: 3464.3
-
-Number of Fisher Scoring iterations: 6</code></pre>
-</div>
-</div>
-</section>
-<section id="pairwise-interaction-model" class="level4">
-<h4 class="anchored" data-anchor-id="pairwise-interaction-model">Pairwise-Interaction model</h4>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a>mod4 <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
-<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> (</span>
-<span id="cb61-3"><a href="#cb61-3" aria-hidden="true" tabindex="-1"></a>    BMI <span class="sc">+</span> BPSysAve <span class="sc">+</span> PhysActive <span class="sc">+</span> </span>
-<span id="cb61-4"><a href="#cb61-4" aria-hidden="true" tabindex="-1"></a>      Age <span class="sc">+</span> Gender <span class="sc">+</span> Race1 <span class="sc">+</span> Poverty</span>
-<span id="cb61-5"><a href="#cb61-5" aria-hidden="true" tabindex="-1"></a>  )<span class="sc">^</span><span class="dv">2</span>,</span>
-<span id="cb61-6"><a href="#cb61-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
-<span id="cb61-7"><a href="#cb61-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb61-8"><a href="#cb61-8" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod4)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-Call:
-glm(formula = Diabetes ~ (BMI + BPSysAve + PhysActive + Age + 
-    Gender + Race1 + Poverty)^2, family = binomial(), data = dat)
-
-Coefficients:
-                              Estimate Std. Error z value Pr(&gt;|z|)    
-(Intercept)                 -1.594e+01  2.758e+00  -5.777 7.58e-09 ***
-BMI                          2.154e-01  4.839e-02   4.453 8.49e-06 ***
-BPSysAve                     6.877e-02  2.100e-02   3.275 0.001056 ** 
-PhysActiveYes                4.688e-02  9.750e-01   0.048 0.961648    
-Age                          1.171e-01  3.027e-02   3.868 0.000110 ***
-Gendermale                   7.107e-01  9.269e-01   0.767 0.443217    
-Race1Hispanic               -9.429e-01  2.334e+00  -0.404 0.686233    
-Race1Mexican                -2.764e+00  2.196e+00  -1.259 0.208086    
-Race1White                   2.946e+00  1.382e+00   2.132 0.033017 *  
-Race1Other                   2.706e+00  2.018e+00   1.341 0.179860    
-Poverty                     -1.043e+00  2.996e-01  -3.481 0.000500 ***
-BMI:BPSysAve                -1.383e-03  3.663e-04  -3.774 0.000160 ***
-BMI:PhysActiveYes            2.252e-02  1.413e-02   1.594 0.111032    
-BMI:Age                      6.860e-04  4.463e-04   1.537 0.124292    
-BMI:Gendermale               3.408e-03  1.345e-02   0.253 0.799917    
-BMI:Race1Hispanic            5.554e-02  3.770e-02   1.473 0.140714    
-BMI:Race1Mexican             7.470e-03  3.503e-02   0.213 0.831110    
-BMI:Race1White              -2.297e-02  1.804e-02  -1.274 0.202789    
-BMI:Race1Other              -7.860e-03  3.014e-02  -0.261 0.794256    
-BMI:Poverty                  8.735e-03  4.371e-03   1.998 0.045677 *  
-BPSysAve:PhysActiveYes      -8.316e-03  5.624e-03  -1.479 0.139221    
-BPSysAve:Age                -4.021e-04  1.922e-04  -2.093 0.036389 *  
-BPSysAve:Gendermale         -3.699e-03  5.347e-03  -0.692 0.489154    
-BPSysAve:Race1Hispanic       3.733e-03  1.270e-02   0.294 0.768834    
-BPSysAve:Race1Mexican        2.013e-02  1.173e-02   1.716 0.086208 .  
-BPSysAve:Race1White         -3.932e-03  7.844e-03  -0.501 0.616133    
-BPSysAve:Race1Other         -1.460e-02  1.344e-02  -1.086 0.277407    
-BPSysAve:Poverty             3.435e-03  1.721e-03   1.995 0.046007 *  
-PhysActiveYes:Age            9.983e-03  7.017e-03   1.423 0.154836    
-PhysActiveYes:Gendermale     1.758e-01  2.009e-01   0.875 0.381469    
-PhysActiveYes:Race1Hispanic -8.437e-01  5.271e-01  -1.601 0.109438    
-PhysActiveYes:Race1Mexican  -8.920e-01  4.818e-01  -1.852 0.064091 .  
-PhysActiveYes:Race1White    -3.291e-01  3.013e-01  -1.093 0.274603    
-PhysActiveYes:Race1Other     7.577e-01  4.482e-01   1.690 0.090943 .  
-PhysActiveYes:Poverty       -8.468e-02  6.332e-02  -1.337 0.181134    
-Age:Gendermale               2.504e-03  7.023e-03   0.357 0.721399    
-Age:Race1Hispanic           -3.762e-02  1.841e-02  -2.043 0.041054 *  
-Age:Race1Mexican             5.200e-04  1.676e-02   0.031 0.975249    
-Age:Race1White              -4.424e-02  1.139e-02  -3.886 0.000102 ***
-Age:Race1Other              -2.193e-02  1.644e-02  -1.334 0.182268    
-Age:Poverty                  9.512e-04  2.212e-03   0.430 0.667136    
-Gendermale:Race1Hispanic     2.797e-01  4.988e-01   0.561 0.575011    
-Gendermale:Race1Mexican     -6.645e-03  4.572e-01  -0.015 0.988404    
-Gendermale:Race1White       -3.083e-01  2.908e-01  -1.060 0.288930    
-Gendermale:Race1Other       -5.762e-01  4.377e-01  -1.316 0.188073    
-Gendermale:Poverty           3.380e-02  6.173e-02   0.548 0.584025    
-Race1Hispanic:Poverty        2.918e-01  1.574e-01   1.854 0.063736 .  
-Race1Mexican:Poverty         1.332e-01  1.601e-01   0.832 0.405292    
-Race1White:Poverty           1.894e-01  9.405e-02   2.014 0.044043 *  
-Race1Other:Poverty           2.923e-01  1.344e-01   2.176 0.029581 *  
----
-Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-
-(Dispersion parameter for binomial family taken to be 1)
-
-    Null deviance: 4273.0  on 6534  degrees of freedom
-Residual deviance: 3349.4  on 6485  degrees of freedom
-AIC: 3449.4
-
-Number of Fisher Scoring iterations: 7</code></pre>
-</div>
-</div>
-</section>
-<section id="constrained-backward-selection" class="level4">
-<h4 class="anchored" data-anchor-id="constrained-backward-selection">Constrained-Backward Selection</h4>
-<p>– all exposure and confounders kept in model</p>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb63"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a>mod_selected <span class="ot">&lt;-</span> <span class="fu">step</span>(</span>
-<span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a>  mod4,</span>
-<span id="cb63-3"><a href="#cb63-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">scope =</span> <span class="fu">list</span>( <span class="at">lower =</span> <span class="fu">formula</span>(mod2), <span class="at">upper =</span> <span class="fu">formula</span>(mod4)),</span>
-<span id="cb63-4"><a href="#cb63-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">direction =</span> <span class="st">"backward"</span>,</span>
-<span id="cb63-5"><a href="#cb63-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">trace =</span> <span class="dv">0</span></span>
-<span id="cb63-6"><a href="#cb63-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb63-7"><a href="#cb63-7" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod_selected)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-Call:
-glm(formula = Diabetes ~ BMI + BPSysAve + PhysActive + Age + 
-    Gender + Race1 + Poverty + BMI:BPSysAve + BMI:Poverty + BPSysAve:PhysActive + 
-    BPSysAve:Age + BPSysAve:Poverty + PhysActive:Race1 + Age:Race1, 
-    family = binomial(), data = dat)
-
-Coefficients:
-                              Estimate Std. Error z value Pr(&gt;|z|)    
-(Intercept)                 -1.730e+01  2.434e+00  -7.109 1.17e-12 ***
-BMI                          2.320e-01  4.463e-02   5.198 2.02e-07 ***
-BPSysAve                     6.762e-02  1.856e-02   3.642 0.000270 ***
-PhysActiveYes                1.109e+00  7.363e-01   1.506 0.132068    
-Age                          1.526e-01  2.475e-02   6.165 7.04e-10 ***
-Gendermale                   4.142e-01  9.403e-02   4.405 1.06e-05 ***
-Race1Hispanic                2.111e+00  8.881e-01   2.377 0.017474 *  
-Race1Mexican                -6.952e-02  8.724e-01  -0.080 0.936486    
-Race1White                   1.621e+00  6.033e-01   2.687 0.007211 ** 
-Race1Other                   9.519e-01  8.637e-01   1.102 0.270410    
-Poverty                     -7.102e-01  2.412e-01  -2.944 0.003236 ** 
-BMI:BPSysAve                -1.244e-03  3.419e-04  -3.638 0.000274 ***
-BMI:Poverty                  8.151e-03  3.856e-03   2.114 0.034531 *  
-BPSysAve:PhysActiveYes      -8.093e-03  5.298e-03  -1.528 0.126635    
-BPSysAve:Age                -4.898e-04  1.836e-04  -2.668 0.007626 ** 
-BPSysAve:Poverty             2.678e-03  1.572e-03   1.703 0.088507 .  
-PhysActiveYes:Race1Hispanic -6.999e-01  4.963e-01  -1.410 0.158477    
-PhysActiveYes:Race1Mexican  -7.088e-01  4.530e-01  -1.565 0.117661    
-PhysActiveYes:Race1White    -2.758e-01  2.825e-01  -0.976 0.328983    
-PhysActiveYes:Race1Other     7.680e-01  4.337e-01   1.771 0.076568 .  
-Age:Race1Hispanic           -3.813e-02  1.511e-02  -2.523 0.011630 *  
-Age:Race1Mexican             8.226e-03  1.525e-02   0.539 0.589673    
-Age:Race1White              -3.843e-02  9.726e-03  -3.951 7.78e-05 ***
-Age:Race1Other              -2.173e-02  1.364e-02  -1.593 0.111254    
----
-Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-
-(Dispersion parameter for binomial family taken to be 1)
-
-    Null deviance: 4273.0  on 6534  degrees of freedom
-Residual deviance: 3378.6  on 6511  degrees of freedom
-AIC: 3426.6
-
-Number of Fisher Scoring iterations: 6</code></pre>
-</div>
-</div>
-</section>
-<section id="final-selected-model" class="level4">
-<h4 class="anchored" data-anchor-id="final-selected-model">Final-Selected model</h4>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb65"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true" tabindex="-1"></a>modFinal <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
-<span id="cb65-2"><a href="#cb65-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> BMI <span class="sc">+</span> BPSysAve <span class="sc">+</span> PhysActive <span class="sc">+</span></span>
-<span id="cb65-3"><a href="#cb65-3" aria-hidden="true" tabindex="-1"></a>    Age <span class="sc">+</span> Gender <span class="sc">+</span> Race1 <span class="sc">+</span> Poverty <span class="sc">+</span></span>
-<span id="cb65-4"><a href="#cb65-4" aria-hidden="true" tabindex="-1"></a>    BMI<span class="sc">:</span>BPSysAve <span class="sc">+</span> BMI<span class="sc">:</span>Poverty <span class="sc">+</span> BPSysAve<span class="sc">:</span>Age <span class="sc">+</span> </span>
-<span id="cb65-5"><a href="#cb65-5" aria-hidden="true" tabindex="-1"></a>    PhysActive<span class="sc">:</span>Race1 <span class="sc">+</span> Age<span class="sc">:</span>Race1, </span>
-<span id="cb65-6"><a href="#cb65-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
-<span id="cb65-7"><a href="#cb65-7" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb65-8"><a href="#cb65-8" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(modFinal)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-Call:
-glm(formula = Diabetes ~ BMI + BPSysAve + PhysActive + Age + 
-    Gender + Race1 + Poverty + BMI:BPSysAve + BMI:Poverty + BPSysAve:Age + 
-    PhysActive:Race1 + Age:Race1, family = binomial(), data = dat)
-
-Coefficients:
-                              Estimate Std. Error z value Pr(&gt;|z|)    
-(Intercept)                 -1.714e+01  2.355e+00  -7.275 3.46e-13 ***
-BMI                          2.203e-01  4.435e-02   4.967 6.79e-07 ***
-BPSysAve                     6.651e-02  1.796e-02   3.704 0.000212 ***
-PhysActiveYes                6.629e-02  2.571e-01   0.258 0.796540    
-Age                          1.474e-01  2.459e-02   5.994 2.05e-09 ***
-Gendermale                   4.151e-01  9.390e-02   4.420 9.86e-06 ***
-Race1Hispanic                2.133e+00  8.805e-01   2.423 0.015403 *  
-Race1Mexican                -2.176e-02  8.694e-01  -0.025 0.980033    
-Race1White                   1.599e+00  6.019e-01   2.657 0.007887 ** 
-Race1Other                   9.571e-01  8.610e-01   1.112 0.266327    
-Poverty                     -3.630e-01  1.261e-01  -2.878 0.004000 ** 
-BMI:BPSysAve                -1.149e-03  3.378e-04  -3.402 0.000668 ***
-BMI:Poverty                  7.950e-03  3.849e-03   2.066 0.038875 *  
-BPSysAve:Age                -4.537e-04  1.824e-04  -2.487 0.012878 *  
-PhysActiveYes:Race1Hispanic -6.970e-01  4.952e-01  -1.407 0.159304    
-PhysActiveYes:Race1Mexican  -6.949e-01  4.531e-01  -1.534 0.125080    
-PhysActiveYes:Race1White    -2.674e-01  2.814e-01  -0.950 0.341925    
-PhysActiveYes:Race1Other     7.950e-01  4.321e-01   1.840 0.065810 .  
-Age:Race1Hispanic           -3.866e-02  1.501e-02  -2.575 0.010029 *  
-Age:Race1Mexican             7.202e-03  1.522e-02   0.473 0.636051    
-Age:Race1White              -3.806e-02  9.720e-03  -3.916 9.02e-05 ***
-Age:Race1Other              -2.193e-02  1.364e-02  -1.607 0.107962    
+(Intercept)   -1.264e+01  1.556e+00  -8.125 4.46e-16 ***
+BMI            1.192e-01  3.282e-02   3.633  0.00028 ***
+I(BMI^2)      -3.629e-04  4.474e-04  -0.811  0.41728    
+BPSysAve      -2.679e-03  2.030e-02  -0.132  0.89502    
+I(BPSysAve^2)  2.264e-05  7.421e-05   0.305  0.76024    
+PhysActiveYes -1.323e-01  9.545e-02  -1.386  0.16586    
+Age            2.349e-01  2.471e-02   9.504  &lt; 2e-16 ***
+I(Age^2)      -1.530e-03  2.145e-04  -7.135 9.66e-13 ***
+Gendermale     4.304e-01  9.188e-02   4.684 2.81e-06 ***
+Race1Hispanic -2.474e-01  2.258e-01  -1.096  0.27314    
+Race1Mexican  -1.645e-02  1.975e-01  -0.083  0.93363    
+Race1White    -6.504e-01  1.338e-01  -4.859 1.18e-06 ***
+Race1Other     2.390e-01  2.035e-01   1.175  0.24017    
+Poverty       -1.527e-01  1.348e-01  -1.133  0.25715    
+I(Poverty^2)   8.388e-04  2.276e-02   0.037  0.97061    
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 (Dispersion parameter for binomial family taken to be 1)
 
     Null deviance: 4273  on 6534  degrees of freedom
-Residual deviance: 3383  on 6513  degrees of freedom
-AIC: 3427
+Residual deviance: 3379  on 6520  degrees of freedom
+AIC: 3409
 
-Number of Fisher Scoring iterations: 6</code></pre>
+Number of Fisher Scoring iterations: 7</code></pre>
 </div>
 </div>
+<p>Quadratic terms for all continuous variables are added into the model.</p>
+<p>Among the four, only the coefficient for <span class="math inline">\(Age^2\)</span> was statistically significant (p &lt; 0.001). The positive coefficient for age and the negative coefficient for <span class="math inline">\(Age^2\)</span> indicate that the positive association between age and diabetes gradually weakened with increasing age.</p>
+<p>In addition, the AIC decreased substantially to 3409, showing an improvement in model fit, so the <span class="math inline">\(Age^2\)</span> term is kept in following models.</p>
+</section>
+<section id="pairwise-interaction-model" class="level4">
+<h4 class="anchored" data-anchor-id="pairwise-interaction-model">Pairwise-Interaction model</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>mod4 <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> (</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    BMI <span class="sc">+</span> BPSysAve <span class="sc">+</span> PhysActive <span class="sc">+</span> </span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>      Age <span class="sc">+</span> Gender <span class="sc">+</span> Race1 <span class="sc">+</span> Poverty</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>  )<span class="sc">^</span><span class="dv">2</span> <span class="sc">+</span>  <span class="fu">I</span>(Age<span class="sc">^</span><span class="dv">2</span>),</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="co"># summary(mod4)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p>This model is fitted including all pairwise-interacted terms to explore potential effect modification among the selected covariates. Only used as the starting point in the following backward model selection procedure.</p>
+</section>
+<section id="constrained-backward-selection" class="level4">
+<h4 class="anchored" data-anchor-id="constrained-backward-selection">Constrained-Backward Selection</h4>
+<p>– restricted with all exposure and confounders kept in model</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>mod_selected <span class="ot">&lt;-</span> <span class="fu">step</span>(</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>  mod4,</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">scope =</span> <span class="fu">list</span>( <span class="at">lower =</span> <span class="fu">formula</span>(mod2), <span class="at">upper =</span> <span class="fu">formula</span>(mod4)),</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">direction =</span> <span class="st">"backward"</span>,</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">trace =</span> <span class="dv">0</span></span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(mod_selected)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+glm(formula = Diabetes ~ BMI + BPSysAve + PhysActive + Age + 
+    Gender + Race1 + Poverty + I(Age^2) + BMI:BPSysAve + BMI:Poverty + 
+    BPSysAve:Race1 + BPSysAve:Poverty + PhysActive:Race1 + Age:Race1, 
+    family = binomial(), data = dat)
+
+Coefficients:
+                              Estimate Std. Error z value Pr(&gt;|z|)    
+(Intercept)                 -1.723e+01  1.924e+00  -8.952  &lt; 2e-16 ***
+BMI                          2.290e-01  4.339e-02   5.278 1.31e-07 ***
+BPSysAve                     3.376e-02  1.303e-02   2.592 0.009555 ** 
+PhysActiveYes                8.365e-02  2.567e-01   0.326 0.744570    
+Age                          2.536e-01  2.669e-02   9.499  &lt; 2e-16 ***
+Gendermale                   4.163e-01  9.288e-02   4.482 7.40e-06 ***
+Race1Hispanic                1.830e+00  1.506e+00   1.216 0.224151    
+Race1Mexican                -2.783e+00  1.615e+00  -1.723 0.084834 .  
+Race1White                   1.728e+00  1.018e+00   1.699 0.089382 .  
+Race1Other                   2.478e+00  1.594e+00   1.554 0.120149    
+Poverty                     -7.725e-01  2.440e-01  -3.166 0.001545 ** 
+I(Age^2)                    -1.497e-03  2.215e-04  -6.761 1.37e-11 ***
+BMI:BPSysAve                -1.195e-03  3.291e-04  -3.631 0.000282 ***
+BMI:Poverty                  6.592e-03  3.945e-03   1.671 0.094710 .  
+BPSysAve:Race1Hispanic       4.914e-03  1.230e-02   0.399 0.689559    
+BPSysAve:Race1Mexican        2.537e-02  1.170e-02   2.169 0.030107 *  
+BPSysAve:Race1White         -4.404e-03  7.505e-03  -0.587 0.557370    
+BPSysAve:Race1Other         -1.380e-02  1.288e-02  -1.071 0.283969    
+BPSysAve:Poverty             3.279e-03  1.589e-03   2.064 0.039005 *  
+PhysActiveYes:Race1Hispanic -6.766e-01  4.948e-01  -1.367 0.171515    
+PhysActiveYes:Race1Mexican  -7.478e-01  4.592e-01  -1.628 0.103427    
+PhysActiveYes:Race1White    -2.839e-01  2.812e-01  -1.010 0.312621    
+PhysActiveYes:Race1Other     8.357e-01  4.280e-01   1.952 0.050882 .  
+Age:Race1Hispanic           -4.440e-02  1.841e-02  -2.412 0.015874 *  
+Age:Race1Mexican            -1.989e-03  1.688e-02  -0.118 0.906178    
+Age:Race1White              -2.914e-02  1.118e-02  -2.608 0.009111 ** 
+Age:Race1Other              -1.760e-02  1.617e-02  -1.088 0.276431    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 4273.0  on 6534  degrees of freedom
+Residual deviance: 3324.6  on 6508  degrees of freedom
+AIC: 3378.6
+
+Number of Fisher Scoring iterations: 7</code></pre>
+</div>
+</div>
+<p>The backward selection procedure retained 6 interaction terms: BMI:BPSysAve, BMI:Poverty, BPSysAve:Race1, BPSysAve:Poverty, PhysActive:Race1, and Age:Race1.</p>
+<p>The resulting model achieved an AIC of 3378.6, indicating improved model fitting. Moreover, since the p-value for BMI:Poverty term is 0.09471, for PhysActive:Race1Other is 0.0509, considering model parsimony, they were removed from the final model.</p>
+</section>
+<section id="final-selected-model" class="level4">
+<h4 class="anchored" data-anchor-id="final-selected-model">Final-Selected model</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>modFinal <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>  Diabetes <span class="sc">~</span> BMI <span class="sc">+</span> BPSysAve <span class="sc">+</span> PhysActive <span class="sc">+</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    Age <span class="sc">+</span>  <span class="fu">I</span>(Age<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> Gender <span class="sc">+</span> Race1 <span class="sc">+</span> Poverty <span class="sc">+</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    BMI<span class="sc">:</span>BPSysAve <span class="sc">+</span> BPSysAve<span class="sc">:</span>Race1 <span class="sc">+</span> BPSysAve<span class="sc">:</span>Poverty <span class="sc">+</span> Age<span class="sc">:</span>Race1, </span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>()</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(modFinal)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+glm(formula = Diabetes ~ BMI + BPSysAve + PhysActive + Age + 
+    I(Age^2) + Gender + Race1 + Poverty + BMI:BPSysAve + BPSysAve:Race1 + 
+    BPSysAve:Poverty + Age:Race1, family = binomial(), data = dat)
+
+Coefficients:
+                         Estimate Std. Error z value Pr(&gt;|z|)    
+(Intercept)            -1.750e+01  1.890e+00  -9.256  &lt; 2e-16 ***
+BMI                     2.393e-01  4.237e-02   5.648 1.62e-08 ***
+BPSysAve                3.258e-02  1.309e-02   2.488 0.012842 *  
+PhysActiveYes          -1.324e-01  9.611e-02  -1.378 0.168161    
+Age                     2.521e-01  2.649e-02   9.517  &lt; 2e-16 ***
+I(Age^2)               -1.488e-03  2.206e-04  -6.747 1.51e-11 ***
+Gendermale              4.271e-01  9.239e-02   4.623 3.78e-06 ***
+Race1Hispanic           1.527e+00  1.488e+00   1.026 0.304772    
+Race1Mexican           -2.937e+00  1.605e+00  -1.830 0.067234 .  
+Race1White              1.629e+00  1.009e+00   1.615 0.106306    
+Race1Other              3.375e+00  1.536e+00   2.198 0.027978 *  
+Poverty                -5.649e-01  2.035e-01  -2.776 0.005505 ** 
+BMI:BPSysAve           -1.142e-03  3.276e-04  -3.487 0.000489 ***
+BPSysAve:Race1Hispanic  4.158e-03  1.223e-02   0.340 0.733913    
+BPSysAve:Race1Mexican   2.459e-02  1.172e-02   2.097 0.035983 *  
+BPSysAve:Race1White    -4.904e-03  7.507e-03  -0.653 0.513613    
+BPSysAve:Race1Other    -1.707e-02  1.278e-02  -1.336 0.181621    
+BPSysAve:Poverty        3.284e-03  1.582e-03   2.076 0.037892 *  
+Age:Race1Hispanic      -4.105e-02  1.818e-02  -2.258 0.023963 *  
+Age:Race1Mexican       -1.467e-03  1.669e-02  -0.088 0.929977    
+Age:Race1White         -2.819e-02  1.098e-02  -2.567 0.010249 *  
+Age:Race1Other         -1.704e-02  1.627e-02  -1.047 0.295023    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 4273.0  on 6534  degrees of freedom
+Residual deviance: 3341.4  on 6513  degrees of freedom
+AIC: 3385.4
+
+Number of Fisher Scoring iterations: 7</code></pre>
+</div>
+</div>
+<p><span class="math display">\[
+\begin{aligned}
+\operatorname{logit}(p_i)
+&amp;= \beta_0 + \beta_1 BMI_i + \beta_2 BPSysAve_i \\
+&amp;\quad + \beta_3 PsyActive_i + \beta_4 Age_i + \beta_5 Age_i^2 \\
+&amp;\quad + \beta_6 Gender_i + \boldsymbol{\beta}_7^\top Race_i + \beta_8 Poverty_i \\
+&amp;\quad + \beta_9 BMI_i * BPSysAve_i \\
+&amp;\quad + \boldsymbol{\beta}_{10}^\top Race_i * BPSysAve_i \\
+&amp;\quad + \beta_{11} Poverty_i * BPSysAve_i \\
+&amp;\quad + \boldsymbol{\beta}_{12}^\top Race_i * Age_i \\\\
+&amp;\quad \text{for i=1,...,6535.}
+\end{aligned}
+\]</span></p>
+<p>Since the final model include interaction terms, conditional estimated odds ratios and corresponding 95% CIs are presented, calculated by holding all other covariates constant.</p>
+<p>In the following summary table, for BMI, per <span class="math inline">\(kg/m^2\)</span> increase conditioned on blood pressure of 120 mmHg is estimated; for BPSysAve, per mmHg increase conditioned on BMI=28<span class="math inline">\(kg/m^2\)</span>, Poverty=3, Race=White is estimated. (The values conditioned on were picked from the mean or median.)</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>b <span class="ot">&lt;-</span> <span class="fu">coef</span>(modFinal)</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>V <span class="ot">&lt;-</span> <span class="fu">vcov</span>(modFinal)</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Function to calculate adjusted OR and 95% CI</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>getOR <span class="ot">&lt;-</span> <span class="cf">function</span>(L) {</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>  estimate <span class="ot">&lt;-</span> <span class="fu">sum</span>(L <span class="sc">*</span> b)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>  se <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(<span class="fu">as.numeric</span>(<span class="fu">t</span>(L) <span class="sc">%*%</span> V <span class="sc">%*%</span> L))</span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(</span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">OR =</span> <span class="fu">exp</span>(estimate),</span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">Lower95 =</span> <span class="fu">exp</span>(estimate <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> se),</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">Upper95 =</span> <span class="fu">exp</span>(estimate <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> se)</span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a><span class="co"># BMI: per-unit increase, at BP = 120</span></span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>L1 <span class="ot">&lt;-</span> <span class="fu">setNames</span>(<span class="fu">rep</span>(<span class="dv">0</span>, <span class="fu">length</span>(b)), <span class="fu">names</span>(b))</span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a>L1[<span class="st">"BMI"</span>] <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a>L1[<span class="st">"BMI:BPSysAve"</span>] <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">*</span> <span class="dv">120</span></span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Systolic BP: per-unit increase</span></span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a><span class="co"># at BMI = 28, Poverty = 3, Race = White</span></span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a>L2 <span class="ot">&lt;-</span> <span class="fu">setNames</span>(<span class="fu">rep</span>(<span class="dv">0</span>, <span class="fu">length</span>(b)), <span class="fu">names</span>(b))</span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a>L2[<span class="st">"BPSysAve"</span>] <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>L2[<span class="st">"BMI:BPSysAve"</span>] <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">*</span> <span class="dv">28</span></span>
+<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a>L2[<span class="st">"BPSysAve:Poverty"</span>] <span class="ot">&lt;-</span> <span class="dv">1</span>  <span class="sc">*</span> <span class="dv">3</span></span>
+<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a>L2[<span class="st">"BPSysAve:Race1White"</span>] <span class="ot">&lt;-</span> <span class="dv">1</span> </span>
+<span id="cb30-24"><a href="#cb30-24" aria-hidden="true" tabindex="-1"></a><span class="co"># Physical activity: Yes vs. No</span></span>
+<span id="cb30-25"><a href="#cb30-25" aria-hidden="true" tabindex="-1"></a>L3 <span class="ot">&lt;-</span> <span class="fu">setNames</span>(<span class="fu">rep</span>(<span class="dv">0</span>, <span class="fu">length</span>(b)), <span class="fu">names</span>(b))</span>
+<span id="cb30-26"><a href="#cb30-26" aria-hidden="true" tabindex="-1"></a>L3[<span class="st">"PhysActiveYes"</span>] <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb30-27"><a href="#cb30-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-28"><a href="#cb30-28" aria-hidden="true" tabindex="-1"></a><span class="co"># Summary table</span></span>
+<span id="cb30-29"><a href="#cb30-29" aria-hidden="true" tabindex="-1"></a>ORtable <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb30-30"><a href="#cb30-30" aria-hidden="true" tabindex="-1"></a>  <span class="st">"BMI"</span> <span class="ot">=</span> <span class="fu">getOR</span>(L1),</span>
+<span id="cb30-31"><a href="#cb30-31" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Systolic BP"</span> <span class="ot">=</span> <span class="fu">getOR</span>(L2),</span>
+<span id="cb30-32"><a href="#cb30-32" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Physical Activity"</span> <span class="ot">=</span> <span class="fu">getOR</span>(L3)</span>
+<span id="cb30-33"><a href="#cb30-33" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb30-34"><a href="#cb30-34" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">round</span>(ORtable, <span class="dv">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">OR</th>
+<th style="text-align: right;">Lower95</th>
+<th style="text-align: right;">Upper95</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">BMI</td>
+<td style="text-align: right;">1.108</td>
+<td style="text-align: right;">1.092</td>
+<td style="text-align: right;">1.123</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Systolic BP</td>
+<td style="text-align: right;">1.006</td>
+<td style="text-align: right;">0.999</td>
+<td style="text-align: right;">1.012</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Physical Activity</td>
+<td style="text-align: right;">0.876</td>
+<td style="text-align: right;">0.726</td>
+<td style="text-align: right;">1.058</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p><strong>BMI</strong>: At a systolic blood pressure of 120 mmHg, each 1<span class="math inline">\(kg/m^2\)</span> increase in BMI was associated with 10.8% higher odds of diabetes (OR = 1.108, 95% CI: (1.092, 1.123)), on average, holding all other covariates constant, according to these sample data. This association was statistically significant since the 95% CI does not include 1.</p>
+<p><strong>BPSysAve</strong>: Among White individuals with a BMI of 28<span class="math inline">\(kg/m^2\)</span>and an income-to-poverty ratio of 3, each 1 mmHg increase in average systolic blood pressure was associated with 0.6% higher odds of diabetes (OR = 1.006, 95% CI: (0.999, 1.012)), on average, holding all other covariates constant, according to these sample data. However, this association was not statistically significant since the 95% CI includes 1.</p>
+<p><strong>PhysActive</strong>: Physically active individuals had 12.4% lower estimated odds of diabetes compared to physically inactive individuals (OR = 0.876, 95% CI: (0.726, 1.058)), on average, holding all other covariates constant, according to these sample data. However, this association was not statistically significant since the 95% CI includes 1.</p>
 </section>
 </section>
 <section id="model-diagnostic" class="level2">
@@ -1553,31 +1529,32 @@ Number of Fisher Scoring iterations: 6</code></pre>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>modNull <span class="ot">&lt;-</span> <span class="fu">glm</span>(Diabetes <span class="sc">~</span> <span class="dv">1</span>, <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>())</span>
-<span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a><span class="fu">anova</span>(modNull, modFinal, <span class="at">test =</span> <span class="st">"Chisq"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>modNull <span class="ot">&lt;-</span> <span class="fu">glm</span>(Diabetes <span class="sc">~</span> <span class="dv">1</span>, <span class="at">data =</span> dat, <span class="at">family =</span> <span class="fu">binomial</span>())</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="fu">anova</span>(modNull, modFinal, <span class="at">test =</span> <span class="st">"Chisq"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>Analysis of Deviance Table
 
 Model 1: Diabetes ~ 1
-Model 2: Diabetes ~ BMI + BPSysAve + PhysActive + Age + Gender + Race1 + 
-    Poverty + BMI:BPSysAve + BMI:Poverty + BPSysAve:Age + PhysActive:Race1 + 
+Model 2: Diabetes ~ BMI + BPSysAve + PhysActive + Age + I(Age^2) + Gender + 
+    Race1 + Poverty + BMI:BPSysAve + BPSysAve:Race1 + BPSysAve:Poverty + 
     Age:Race1
   Resid. Df Resid. Dev Df Deviance  Pr(&gt;Chi)    
-1      6534       4273                          
-2      6513       3383 21   889.94 &lt; 2.2e-16 ***
+1      6534     4273.0                          
+2      6513     3341.4 21    931.5 &lt; 2.2e-16 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 </div>
 </div>
+<p>A likelihood ratio test was conducted to compare the final model with the intercept-only model. The residual deviance decreased from 4273.0 to 3341.4, with a 21 degrees of freedom (p &lt; 0.001). The result suggests that overall the final model fitted the observed data quite well.</p>
 </section>
-<section id="multi-collinearity" class="level4">
-<h4 class="anchored" data-anchor-id="multi-collinearity">Multi-collinearity</h4>
+<section id="multicollinearity" class="level4">
+<h4 class="anchored" data-anchor-id="multicollinearity">Multicollinearity</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a><span class="fu">vif</span>(mod2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">vif</span>(mod2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>               GVIF Df GVIF^(1/(2*Df))
@@ -1590,19 +1567,47 @@ Race1      1.225952  4        1.025792
 Poverty    1.152577  1        1.073582</code></pre>
 </div>
 </div>
+<p>All adjusted GVIF values were close to 1, raised no concerns on multicollinearity.</p>
 </section>
-<section id="influential-observations---deviance-residuals" class="level4">
-<h4 class="anchored" data-anchor-id="influential-observations---deviance-residuals">Influential Observations - Deviance Residuals</h4>
+<section id="influential-observations---cooks-distance" class="level4">
+<h4 class="anchored" data-anchor-id="influential-observations---cooks-distance">Influential Observations - Cook’s Distance</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb71"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>( <span class="fu">fitted</span>(modFinal),</span>
-<span id="cb71-2"><a href="#cb71-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">residuals</span>(modFinal, <span class="at">type =</span> <span class="st">"deviance"</span>),</span>
-<span id="cb71-3"><a href="#cb71-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">xlab =</span> <span class="st">"Fitted Probability"</span>, <span class="at">ylab =</span> <span class="st">"Deviance Residuals"</span>,</span>
-<span id="cb71-4"><a href="#cb71-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">main =</span> <span class="st">"Deviance Residuals vs Fitted Values"</span>,</span>
-<span id="cb71-5"><a href="#cb71-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">pch =</span> <span class="dv">16</span>, <span class="at">cex =</span> <span class="fl">0.5</span></span>
-<span id="cb71-6"><a href="#cb71-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb71-7"><a href="#cb71-7" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">h =</span> <span class="dv">0</span>, <span class="at">col =</span> <span class="st">"red"</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>cook <span class="ot">&lt;-</span> <span class="fu">cooks.distance</span>(modFinal)</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>( cook, <span class="at">type =</span> <span class="st">"h"</span>,</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">xlab =</span> <span class="st">"Observation Index"</span>, <span class="at">ylab =</span> <span class="st">"Cook's Distance"</span>, </span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">main =</span> <span class="st">"Cook's Distance"</span></span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>) </span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">h =</span> <span class="dv">4</span> <span class="sc">/</span> <span class="fu">nrow</span>(dat), <span class="at">col =</span> <span class="st">"red"</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="vignette1NHANES_files/figure-html/unnamed-chunk-21-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Cook’s distance was presented to identify potentially influential observations in the final model. Although some observations exceeded the reference threshold of 4/n, most values were close to zero. Thus, all observations were retained in the final analysis.</p>
+</section>
+<section id="roc-auc" class="level4">
+<h4 class="anchored" data-anchor-id="roc-auc">ROC / AUC</h4>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="co"># predicted probability</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>dat<span class="sc">$</span>predProb <span class="ot">&lt;-</span> <span class="fu">predict</span>(modFinal, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="co"># ROC / AUC</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>rocFinal <span class="ot">&lt;-</span> <span class="fu">roc</span>(</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">response =</span> dat<span class="sc">$</span>Diabetes,</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">predictor =</span> dat<span class="sc">$</span>predProb,</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"No"</span>, <span class="st">"Yes"</span>), <span class="at">direction =</span> <span class="st">"&lt;"</span></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>( rocFinal,</span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">col =</span> <span class="st">"red"</span>,</span>
+<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">lwd =</span> <span class="dv">2</span>, <span class="at">main =</span> <span class="st">"ROC Curve for the Final Model"</span></span>
+<span id="cb36-12"><a href="#cb36-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div>
@@ -1611,113 +1616,78 @@ Poverty    1.152577  1        1.073582</code></pre>
 </figure>
 </div>
 </div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">auc</span>(rocFinal)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>Area under the curve: 0.833</code></pre>
 </div>
+</div>
+<p>The model achieved an AUC of 0.833, meaning the model has approximately an 83.3% probability of assigning a higher predicted probability of diabetes to a randomly selected positive observation than to a randomly selected negative observation, thus indicating quite good discrimination.</p>
 </section>
-<section id="influential-observations---cooks-distance" class="level4">
-<h4 class="anchored" data-anchor-id="influential-observations---cooks-distance">Influential Observations - Cook’s Distance</h4>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a>cook <span class="ot">&lt;-</span> <span class="fu">cooks.distance</span>(modFinal)</span>
-<span id="cb72-2"><a href="#cb72-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>( cook, <span class="at">type =</span> <span class="st">"h"</span>,</span>
-<span id="cb72-3"><a href="#cb72-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">xlab =</span> <span class="st">"Observation Index"</span>, <span class="at">ylab =</span> <span class="st">"Cook's Distance"</span>, </span>
-<span id="cb72-4"><a href="#cb72-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">main =</span> <span class="st">"Cook's Distance"</span></span>
-<span id="cb72-5"><a href="#cb72-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb72-6"><a href="#cb72-6" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">h =</span> <span class="dv">4</span> <span class="sc">/</span> <span class="fu">nrow</span>(dat), <span class="at">col =</span> <span class="st">"red"</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="vignette1NHANES_files/figure-html/unnamed-chunk-23-1.png" class="img-fluid figure-img" width="672"></p>
-</figure>
-</div>
-</div>
-</div>
 </section>
-<section id="roc-auc" class="level4">
-<h4 class="anchored" data-anchor-id="roc-auc">ROC / AUC</h4>
+<section id="limitations" class="level2">
+<h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
+<section id="complete-case-analysis" class="level4">
+<h4 class="anchored" data-anchor-id="complete-case-analysis">Complete Case Analysis</h4>
+<p>In this study, missingness was handled through complete case analysis (they were dropped). Although this simplifies the analytical process, excluding observations with missing values could introduce selection bias if the excluded observations differ systematically from those retained.</p>
+</section>
+<section id="independence-of-observations" class="level4">
+<h4 class="anchored" data-anchor-id="independence-of-observations">Independence of Observations</h4>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb73"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb73-1"><a href="#cb73-1" aria-hidden="true" tabindex="-1"></a><span class="co"># predicted probability</span></span>
-<span id="cb73-2"><a href="#cb73-2" aria-hidden="true" tabindex="-1"></a>dat<span class="sc">$</span>predProb <span class="ot">&lt;-</span> <span class="fu">predict</span>(modFinal, <span class="at">type =</span> <span class="st">"response"</span>)</span>
-<span id="cb73-3"><a href="#cb73-3" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(dat<span class="sc">$</span>predProb)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>     Min.   1st Qu.    Median      Mean   3rd Qu.      Max. 
-0.0004831 0.0183081 0.0537975 0.1008416 0.1376593 0.9697517 </code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb75"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb75-1"><a href="#cb75-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ROC / AUC</span></span>
-<span id="cb75-2"><a href="#cb75-2" aria-hidden="true" tabindex="-1"></a>rocFinal <span class="ot">&lt;-</span> <span class="fu">roc</span>(</span>
-<span id="cb75-3"><a href="#cb75-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">response =</span> dat<span class="sc">$</span>Diabetes,</span>
-<span id="cb75-4"><a href="#cb75-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">predictor =</span> dat<span class="sc">$</span>predProb,</span>
-<span id="cb75-5"><a href="#cb75-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"No"</span>, <span class="st">"Yes"</span>), <span class="at">direction =</span> <span class="st">"&lt;"</span></span>
-<span id="cb75-6"><a href="#cb75-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb75-7"><a href="#cb75-7" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>( rocFinal,</span>
-<span id="cb75-8"><a href="#cb75-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">col =</span> <span class="st">"red"</span>,</span>
-<span id="cb75-9"><a href="#cb75-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">lwd =</span> <span class="dv">2</span>, <span class="at">main =</span> <span class="st">"ROC Curve for the Final Model"</span></span>
-<span id="cb75-10"><a href="#cb75-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="vignette1NHANES_files/figure-html/unnamed-chunk-24-1.png" class="img-fluid figure-img" width="672"></p>
-</figure>
-</div>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb76"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="fu">auc</span>(rocFinal)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>Area under the curve: 0.8296</code></pre>
-</div>
-</div>
-<p>Independence of Observations</p>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb78"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb78-1"><a href="#cb78-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(dat)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>[1] 6535</code></pre>
-</div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb80"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a><span class="fu">length</span>(<span class="fu">unique</span>(dat<span class="sc">$</span>ID))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">length</span>(<span class="fu">unique</span>(dat<span class="sc">$</span>ID))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 4169</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb82"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb82-1"><a href="#cb82-1" aria-hidden="true" tabindex="-1"></a><span class="co"># repeated participant IDs</span></span>
-<span id="cb82-2"><a href="#cb82-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(dat<span class="sc">$</span>ID))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="co"># repeated participant IDs</span></span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(dat<span class="sc">$</span>ID))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 2366</code></pre>
 </div>
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb84"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb84-1"><a href="#cb84-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(<span class="fu">duplicated</span>(dat<span class="sc">$</span>ID))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(<span class="fu">duplicated</span>(dat<span class="sc">$</span>ID))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 0.3620505</code></pre>
 </div>
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb86"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb86-1"><a href="#cb86-1" aria-hidden="true" tabindex="-1"></a><span class="co"># frequency of  appearances</span></span>
-<span id="cb86-2"><a href="#cb86-2" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(<span class="fu">table</span>(dat<span class="sc">$</span>ID))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-   1    2    3    4    5    6    7 
-2670  935  353  140   53   15    3 </code></pre>
 </div>
-</div>
+<p>The dataset contains a total of 6,535 observations but only 4,169 unique participant IDs, about 36.21% IDs were repeated, meaning some participants appear multiple times in the survey cycles. Thus, data collected from the same participant may be correlated, potentially violating the independence assumption of logistic regression and affecting the precision of estimates, SE, confidence intervals, and statistical inference. However, we assumed in this dataset from R package, independence of observations is valid since the NHANES data are adjusted with weight.</p>
 </section>
+<section id="potential-multicollinearity-in-final-model" class="level4">
+<h4 class="anchored" data-anchor-id="potential-multicollinearity-in-final-model">Potential Multicollinearity in Final Model</h4>
+<p>Multicollinearity (the GVIF table) was assessed for the adjusted main-effects model (mod2), since inclusion of quadratic and interaction terms in the final model may introduce additional multicollinearity. This may affect the precision of individual coefficient estimates.</p>
+</section>
+<section id="overestimated-predictive-performance" class="level4">
+<h4 class="anchored" data-anchor-id="overestimated-predictive-performance">Overestimated Predictive Performance</h4>
+<p>Since no train/test date splited in this study, the ROC curve and AUC were obtained using the same dataset used for model fitting and selection, the optimal result of AUC = 0.833 may not reflect the validated predictive performance on unseen data. This estimation could be overestimated, it should be validated on independent data.</p>
+</section>
+</section>
+<section id="conclusion" class="level2">
+<h2 class="anchored" data-anchor-id="conclusion">Conclusion</h2>
+<p>Overall, among the three primary exposures, BMI showed the clearest positive association with diabetes after adjusting for demographic and socioeconomic characteristics. Systolic blood pressure and physical activity showed positive and negative estimated associations, respectively, but neither was statistically significant under the specified comparisons. However, these associations were concluded at the picked covariate values conditioned on, thus lack of generalizability. The identified interactions also suggest that some associations may vary across individuals with different characteristics. These findings provide a better understanding of how factors associated with diabetes status and prevalence, although causal relationships cannot be inferred.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<p>[1] Hayes, Charlotte, and Andrea Kriska. “Role of physical activity in diabetes management and prevention.” <em>Journal of the American Dietetic Association</em> vol.&nbsp;108,4 Suppl 1 (2008): S19-23. doi:10.1016/j.jada.2008.01.016</p>
+<p>[2] Earl S. Ford, David F. Williamson, Simin Liu, Weight Change and Diabetes Incidence: Findings from a National Cohort of US Adults, <em>American Journal of Epidemiology</em>, Volume 146, Issue 3, 1 August 1997, Pages 214–222. doi.org/10.1093/oxfordjournals.aje.a009256</p>
+<p>[3] Stock, S A K et al.&nbsp;“Diabetes–prevalence and cost of illness in Germany: a study evaluating data from the statutory health insurance in Germany.” <em>Diabetic medicine : a journal of the British Diabetic Association</em> vol.&nbsp;23,3 (2006): 299-305. doi:10.1111/j.1464-5491.2005.01779.x</p>
+</section>
+<section id="ai-clarification" class="level2">
+<h2 class="anchored" data-anchor-id="ai-clarification">AI Clarification</h2>
+<p>AI model, ChatGPT -instant, was mainly used to assist with the following three aspects of this analysis:</p>
+<ol type="1">
+<li><p>Summary tables: AI taught and helped me combine separate descriptive statistics tables into more organized and formal summary tables. I learned how to present sample characteristics and group-specific statistics more efficiently for comparison and presentation, in R using the gtsummary package.</p></li>
+<li><p>Conditional odds ratios and corresponding confidence intervals: I was aware that conditional ORs should be reported in this final model, AI taught me calculate conditional ORs and corresponding CIs and organize those into a nice table. I learned how to account for interaction terms using linear combinations of coefficients and the variance-covariance matrix, especially in R.</p></li>
+<li><p>Constrained backward selection: AI taught and helped me implement backward model selection while retaining all primary exposures and adjustment covariates. I learned how to specify the lower and upper model scope in step() to control which terms could be removed during model selection.</p></li>
+</ol>
 </section>
 
 </main>
